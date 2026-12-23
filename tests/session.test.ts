@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addSet, applySuggestion, nextInRotation, buildGroups, buildItem, logged, nextUp, setLoad, setSides, startWorkout, suggest, swapItem, swapRoutine } from '../src/lib/session'
+import { addSet, applySuggestion, nextInRotation, buildGroups, buildItem, logged, nextUp, previous, setLoad, setSides, startWorkout, suggest, swapItem, swapRoutine } from '../src/lib/session'
 import { convertLoad, loader, showWeight, stepTo } from '../src/lib/units'
 import { SELECTTECH_552 } from '../src/lib/seed'
 import type { SetGroup } from '../src/types'
@@ -207,5 +207,21 @@ describe('rotation', () => {
   it('copes with no routines and with a B whose A is gone', () => {
     expect(nextInRotation([], [])).toBeNull()
     expect(nextInRotation([r('b', 'gone')], [])?.id).toBe('b')
+  })
+})
+
+describe('last time, set by set', () => {
+  const last = item([group([entry(50, 5)], 'warmup'), group([entry(100, 8)]), group([entry(95, 7, 'left'), entry(90, 6, 'right')]), group([entry(60, 12)], 'drop')])
+  const today = item([group([entry(0, 1)]), group([entry(0, 1, 'left'), entry(0, 1, 'right')]), group([entry(0, 1)]), group([entry(0, 1)], 'warmup')])
+  const at = (n: number, side: 'both' | 'left' | 'right') => previous(today, today.groups[n], side, last)?.weight ?? null
+  it('matches working sets with working sets and warm-ups with warm-ups, on the same side', () => {
+    expect(at(0, 'both')).toBe(100)
+    expect(at(1, 'left')).toBe(95)
+    expect(at(1, 'right')).toBe(90)
+    expect(at(3, 'both')).toBe(50)
+  })
+  it('has nothing for an extra set or a first session', () => {
+    expect(at(2, 'both')).toBeNull()
+    expect(previous(today, today.groups[0], 'both', null)).toBeNull()
   })
 })

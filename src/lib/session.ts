@@ -98,6 +98,13 @@ export const pickTarget = (t: Target): Target => ({
   sets: t.sets, repsMin: t.repsMin, repsMax: t.repsMax, weight: t.weight, unit: t.unit, rir: t.rir,
 })
 
+/** The matching entry from last time: the same kind of set, in the same place, on the same side. */
+export function previous(item: WorkoutItem, group: SetGroup, side: Side, last: WorkoutItem | null): SetEntry | null {
+  const alike = (i: WorkoutItem) => i.groups.filter((g) => (isWork(group) ? isWork(g) : g.kind === group.kind))
+  const entries = last ? alike(last)[alike(item).findIndex((g) => g.id === group.id)]?.entries : undefined
+  return entries?.find((e) => e.side === side) ?? entries?.find((e) => e.side === 'both') ?? entries?.[0] ?? null
+}
+
 /** What a newly added exercise aims for. */
 export const newTarget = (unit: Unit): Target => ({ sets: 2, repsMin: 6, repsMax: 8, weight: 0, unit, rir: null })
 

@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { discardActive, exercise, exerciseName, gym, gymHas, lifter, loadsFor, save, setUnit, spec, state, toast, unit } from '../store'
 import { vBottomBar } from '../bottomBar'
 import { startRest, stopRest } from '../rest'
-import { ago, groupText, load, repRange } from '../lib/format'
+import { load, repRange } from '../lib/format'
 import {
   addSet, applySuggestion, buildGroups, buildItem, find, hasDone, isDone, isWork, itemDone, lastSession, newTarget, nextUp, setBadge,
   setLoad, setSides, suggest, swapItem, swapRoutine, type Cursor,
@@ -12,6 +12,7 @@ import {
 import { reform, rigFor, toPlain, toStack } from '../lib/stack'
 import { entriesOf, newRecord } from '../lib/stats'
 import type { Load, SetEntry, SetGroup, SetKind, Side, StackSetup, WorkoutItem } from '../types'
+import ExerciseHistory from '../components/ExerciseHistory.vue'
 import ExercisePicker from '../components/ExercisePicker.vue'
 import Icon from '../components/Icon.vue'
 import RestBar from '../components/RestBar.vue'
@@ -31,7 +32,7 @@ const router = useRouter()
 const w = computed(() => state.active)
 const cursor = ref<Cursor | null>(null)
 const viewing = ref<string | null>(null)
-type Panel = 'swap' | 'list' | 'more' | 'add' | 'finish' | 'kind' | 'note' | 'routine'
+type Panel = 'swap' | 'list' | 'more' | 'add' | 'finish' | 'kind' | 'note' | 'routine' | 'history'
 const panel = ref<Panel | null>(null)
 const kindOf = ref<string | null>(null)
 
@@ -242,25 +243,36 @@ function setMode(setup: StackSetup | null) {
 </script>
 <template>
   <template v-if="w">
-    <main class="page session">
-      <header class="bar">
+    <header class="bar">
+      <div class="bar-row">
         <RouterLink class="iconbtn" to="/" aria-label="Minimize workout"><Icon name="down" /></RouterLink>
-        <span class="bar-name">{{ w.name }}</span>
+        <span class="grow clip">{{ w.name }}</span>
         <WorkoutClock :since="w.startedAt" />
-        <button class="bar-end" @click="panel = 'finish'">Finish</button>
-      </header>
-
+        <button class="link" @click="panel = 'finish'">Finish</button>
+      </div>
+      <h1 v-if="item">
+        <button @click="panel = 'history'">
+          {{ exerciseName(item.exerciseId) }}<Icon name="chart" /><span class="sr">history and records</span>
+        </button>
+      </h1>
+    </header>
+    <main class="page session">
       <template v-if="item">
-        <h1 class="title">{{ exerciseName(item.exerciseId) }}</h1>
-        <section class="head">
-          <p class="muted">{{ item.target.sets }} × {{ repRange(item.target) }}<template v-if="item.target.weight"> at {{ load(item.target, unit, ex) }} {{ unit }}</template><template v-if="item.target.rir !== null">, {{ item.target.rir }} in reserve</template></p>
-          <p v-if="last">Last, {{ ago(last.workout.startedAt) }}: <span class="num">{{ last.item.groups.filter((g) => g.kind !== 'warmup').map((g) => groupText(g, unit, ex)).join(', ') }}</span></p>
-          <p v-else class="muted">First time. Set the weight once and it fills in next session.</p>
-          <button v-if="ex?.note" class="note" @click="panel = 'note'"><Icon name="note" /><span>{{ ex.note }}</span></button>
-          <p v-if="!gymHas(ex)" class="flag"><span>{{ gym?.name }} has no {{ ex?.equipment }}.</span><button @click="panel = 'swap'">Swap it</button></p>
-          <p v-if="suggestion" class="flag tip"><span>{{ suggestion.text }}</span><button v-if="suggestion.kind !== 'repeat'" @click="applySuggestion(item, suggestion, loads, spec)">Use</button></p>
-        </section>
-
+        <p class="muted">
+          {{ item.target.sets }} × {{ repRange(item.target) }}
+          <template v-if="item.target.weight">at {{ load(item.target, unit, ex) }} {{ unit }}</template>
+          <template v-if="item.target.rir !== null">with {{ item.target.rir }} in reserve</template>
+          <template v-if="!last">· First time, so set the weight once and it fills in next session.</template>
+        </p>
+        <button v-if="ex?.note" class="note" @click="panel = 'note'">{{ ex.note }}</button>
+        <p v-if="!gymHas(ex)" class="flag">
+          <span>{{ gym?.name }} has no {{ ex?.equipment }}.</span>
+          <button class="link" @click="panel = 'swap'">Swap it</button>
+        </p>
+        <p v-if="suggestion" class="flag">
+          <span>{{ suggestion.text }}</span>
+          <button v-if="suggestion.kind !== 'repeat'" class="link" @click="applySuggestion(item, suggestion, loads, spec)">Use</button>
+        </p>
         <SetList
           :item="item"
           :exercise="ex"
@@ -268,15 +280,15 @@ function setMode(setup: StackSetup | null) {
           @select="(g, e) => select(item!, g, e.side)"
           @change="kindOf = $event.id; panel = 'kind'"
         />
-        <div class="extras">
+        <div class="pair">
           <button class="btn line" @click="extra('warmup')"><Icon name="plus" />Warm-up</button>
           <button class="btn line" @click="extra('work')"><Icon name="plus" />Set</button>
         </div>
       </template>
-      <section v-else class="stack">
-        <h1>Nothing here yet</h1>
-        <p class="muted">Add an exercise to start logging.</p>
-      </section>
+      <template v-else>
+        <h1>No exercises yet</h1>
+        <p class="muted">Add one to start logging.</p>
+      </template>
     </main>
 
     <section v-bottom-bar class="dock" aria-label="Log a set">
@@ -297,11 +309,11 @@ function setMode(setup: StackSetup | null) {
         />
         <div class="go">
           <template v-if="cur.entry.doneAt === null">
-            <button v-if="cur.group.entries.length > 1 && !hasDone(cur.group)" class="btn alt" @click="log(true)">Both same</button>
+            <button v-if="cur.group.entries.length > 1 && !hasDone(cur.group)" class="btn" @click="log(true)">Both same</button>
             <button class="btn main" @click="log()">Log {{ cur.entry.side === 'both' ? setName : cur.entry.side }}</button>
           </template>
           <template v-else>
-            <button class="btn alt" @click="unlog">Un-log</button>
+            <button class="btn" @click="unlog">Un-log</button>
             <button class="btn main" @click="resume()">Done editing</button>
           </template>
         </div>
@@ -319,6 +331,10 @@ function setMode(setup: StackSetup | null) {
       </nav>
     </section>
 
+    <Sheet v-if="panel === 'history' && ex" :title="ex.name" @close="panel = null">
+      <ExerciseHistory :exercise="ex" brief />
+      <RouterLink class="btn line" :to="`/exercise/${ex.id}`">Charts and full history</RouterLink>
+    </Sheet>
     <SwapSheet
       v-if="panel === 'swap' && item"
       :exercise-id="item.exerciseId"
@@ -388,36 +404,26 @@ function setMode(setup: StackSetup | null) {
   </template>
 </template>
 <style scoped>
-.session { padding-top: calc(env(safe-area-inset-top, 0px) + 4px); gap: 10px; }
-.bar { display: flex; align-items: center; gap: 8px; margin: 0 -12px; }
-.bar-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bar-end { min-height: 48px; padding: 0 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.session { padding-bottom: 84px; }
-.head { display: grid; gap: 4px; }
-.title { font-size: 34px; position: sticky; top: calc(-4px - env(safe-area-inset-top, 0px)); padding-top: calc(4px + env(safe-area-inset-top, 0px)); background: var(--bg); z-index: 1; }
-.note { display: flex; gap: 8px; text-align: left; min-height: 44px; align-items: center; color: var(--muted); }
-.note .icon { width: 20px; height: 20px; }
-.flag { display: flex; align-items: center; gap: 8px; background: var(--surface); border-radius: var(--r); padding-left: 14px; min-height: 48px; font-weight: 500; }
-.flag span { flex: 1; padding: 6px 0; }
-.flag button { min-height: 48px; padding: 0 16px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-.flag.tip { box-shadow: inset 4px 0 0 var(--act); }
-.extras { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.extras .btn { min-height: 48px; }
-.dock {
-  --surface: #ffffff1f; --sunk: var(--dock-2); --ink: var(--dock-ink); --muted: var(--dock-muted); --line: #ffffff38; --on-ink: var(--dock);
-  flex: none; background: var(--dock); color: var(--dock-ink); padding: 10px 12px var(--safe-b); display: grid; gap: 8px; border-radius: 18px 18px 0 0;
+.bar { flex: none; padding: var(--safe-t) var(--s4) var(--s2); border-bottom: 1px solid var(--line); }
+.bar-row { display: flex; align-items: center; gap: var(--s2); margin: 0 calc(-1 * var(--s2)) 0 calc(-1 * var(--s3)); font-weight: 600; }
+.bar h1 button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--tap); text-align: left; font: inherit; }
+.bar h1 .icon { color: var(--muted); }
+.session { padding-top: var(--s3); }
+.note { text-align: left; min-height: var(--tap); color: var(--muted); }
+.flag { display: flex; align-items: center; border-left: 4px solid var(--act); padding-left: var(--s3); font-weight: 500; }
+.flag span { flex: 1; padding: var(--s2) 0; }
+.dock { flex: none; background: var(--bg); border-top: 1px solid var(--muted); padding: var(--s2) var(--s4) var(--safe-b); display: grid; gap: var(--s2); }
+.go { display: flex; gap: var(--s2); }
+.acts { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 calc(-1 * var(--s2)); }
+.acts button {
+  min-height: 52px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: var(--t1); font-weight: 500;
+  color: var(--muted);
 }
-.go { display: flex; gap: 8px; }
-.go .main { min-height: 64px; font-size: 28px; }
-.alt { min-height: 64px; background: var(--dock-2); }
-.acts { display: grid; grid-template-columns: repeat(4, 1fr); }
-.acts button { min-height: 54px; display: grid; justify-items: center; align-content: center; gap: 1px; font-size: 13px; font-weight: 500; color: var(--dock-muted); }
-.acts button[aria-pressed='true'] { color: var(--act); }
+.acts button[aria-pressed='true'] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px 0 var(--act); }
 @media (max-height: 640px) {
-  .title { font-size: 26px; }
-  .dock { gap: 6px; padding-top: 8px; }
-  .dock :deep(.stepper-btns button) { min-height: 46px; }
-  .dock :deep(.stepper input) { font-size: 32px; }
-  .go .main, .alt { min-height: 56px; }
+  .bar h1 { font-size: 26px; }
+  .bar { padding-bottom: 0; }
+  .dock { gap: var(--s1); padding-top: var(--s1); }
+  .go .btn { min-height: var(--tap); }
 }
 </style>
