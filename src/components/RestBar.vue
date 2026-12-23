@@ -40,10 +40,10 @@ const text = computed(() => {
   transition: transform .25s linear;
 }
 .rest-text { flex: 1; padding-left: var(--s3); font-weight: 500; white-space: nowrap; }
-.rest-text b { font: 700 var(--t5)/1 var(--cond); font-variant-numeric: tabular-nums; margin-right: var(--s1); }
+.rest-text b { font: 600 var(--t5)/1.2 var(--text); font-variant-numeric: tabular-nums; margin-right: var(--s1); }
 .rest :deep(button) { min-height: var(--tap); min-width: 52px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .rest :deep(button:focus-visible) { outline-offset: -3px; }
-.rest.over { background: var(--act); color: var(--act-ink); }
+.rest.over { background: var(--alert); color: var(--alert-ink); }
 @media (max-width: 350px) { .rest:not(.over) .word { display: none; } }
 .rest-mini { font-variant-numeric: tabular-nums; }
 </style>

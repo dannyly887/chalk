@@ -138,7 +138,7 @@ const body = computed(() => state.bodyweights.at(-1))
   </Sheet>
 </template>
 <style scoped>
-.best { font: 700 var(--t4)/1 var(--cond); }
+.best { font: 600 var(--t4)/1.2 var(--text); }
 .weeks { display: flex; align-items: center; margin: var(--s4) calc(-1 * var(--s3)) 0 0; }
 table { width: 100%; border-collapse: collapse; }
 th { font-weight: 500; text-align: left; }

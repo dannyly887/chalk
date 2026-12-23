@@ -67,6 +67,6 @@ const shown = ref(props.brief ? 5 : 20)
 .when { width: 92px; flex: none; align-self: start; color: var(--muted); font-size: var(--t2); line-height: 23px; }
 .side { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
 .side i { width: 12px; height: 12px; border-radius: 50%; }
-dd { font: 700 var(--t5)/1 var(--cond); }
+dd { font: 600 var(--t5)/1.2 var(--text); }
 dd small { font: 500 var(--t2)/1 var(--text); color: var(--muted); }
 </style>

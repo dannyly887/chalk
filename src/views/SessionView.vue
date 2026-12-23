@@ -143,7 +143,7 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
   </Sheet>
 </template>
 <style scoped>
-.tally { font: 700 var(--t4)/1.2 var(--cond); }
+.tally { font: 600 var(--t4)/1.2 var(--text); }
 .tally .pr { font-size: var(--t3); white-space: nowrap; }
 .change { font-size: var(--t2); font-weight: 600; margin: calc(-1 * var(--s2)) 0 var(--s2); }
 .up { color: var(--done); }
@@ -151,7 +151,7 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
 li { padding: 0; min-height: 0; gap: 0; }
 li button {
   flex: 1; min-height: var(--tap); display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s4);
-  font: 600 var(--t4)/1 var(--cond);
+  font: 600 var(--t4)/1.2 var(--text);
 }
 li button + button { border-left: 1px solid var(--line); }
 small { font: 500 var(--t2)/1 var(--text); color: var(--muted); }

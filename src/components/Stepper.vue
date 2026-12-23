@@ -93,16 +93,14 @@ function typed(ev: Event) {
 label:has(span) { flex: 1; }
 label { min-width: 0; display: flex; align-items: baseline; gap: var(--s2); }
 input {
-  width: 2.35em; min-width: 0; min-height: 52px; padding: 0; border: 0; border-radius: var(--r); background: none; text-align: right;
-  font: 700 var(--t6)/1 var(--cond); font-variant-numeric: tabular-nums;
+  width: 3em; min-width: 0; min-height: var(--tap); padding: 0; border: 0; border-radius: var(--r); background: none; text-align: right;
+  font: 600 var(--t5)/1.2 var(--text); font-variant-numeric: tabular-nums;
 }
 label span { color: var(--muted); font-size: var(--t2); font-weight: 500; }
 .stepper-btns { display: flex; gap: 2px; }
-.stepper-btns button { width: 64px; min-height: 52px; background: var(--raised); display: grid; place-items: center; }
+.stepper-btns button { width: 60px; min-height: var(--tap); background: var(--raised); display: grid; place-items: center; }
 .stepper-btns button:first-child { border-radius: var(--r) 0 0 var(--r); }
 .stepper-btns button:last-child { border-radius: 0 var(--r) var(--r) 0; }
 .stepper-btns button:active { background: var(--press); }
 @media (hover: hover) { .stepper-btns button:hover { background: var(--press); } }
-@media (max-width: 350px) { .stepper-btns button { width: 56px; } input { font-size: 38px; } }
-@media (max-height: 640px) { input { font-size: 36px; } .stepper-btns button, input { min-height: var(--tap); } }
 </style>

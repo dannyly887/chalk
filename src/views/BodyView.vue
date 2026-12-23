@@ -64,5 +64,4 @@ async function log() {
 <style scoped>
 .cta { display: grid; }
 .save { display: flex; gap: var(--s2); }
-.save input { min-height: var(--tap-lg); }
 </style>

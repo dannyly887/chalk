@@ -2,19 +2,23 @@
 :root {
   color-scheme: dark light;
   /* Dark first: this is what the app looks like in a gym. Light follows the phone's setting, below. */
-  --bg: #0d1216;
-  --raised: #1b242d;
-  --press: #2b3843;
-  --line: #2c3843;
-  --ink: #f5f8fa;
-  --muted: #a9b6c1;
-  --act: #ffc629;
-  --act-ink: #1a1500;
-  --done: #46c696;
-  --danger: #ff8f85;
-  --left: #4a90e8;
-  --right: #e0662f;
-  --both: #22a699;
+  --bg: #141414;
+  --panel: #1f1f1f; /* the row you are on, sheets, the bottom bar */
+  --raised: #333333; /* anything you can press */
+  --press: #535353;
+  --line: #333333;
+  --ink: #ffffff;
+  --muted: #a8a8a8;
+  --act: #ffffff;
+  --act-ink: #141414;
+  --alert: #ffd25f; /* rest is over, and things to deal with */
+  --alert-ink: #141414;
+  --done: #5db986;
+  --done-bg: #202e26;
+  --danger: #ff6f74;
+  --left: #689ffa;
+  --right: #ff8660;
+  --both: #ffd25f;
 
   --s1: 4px;
   --s2: 8px;
@@ -22,30 +26,31 @@
   --s4: 16px;
   --s5: 24px;
 
-  --t1: 13px; /* tab labels, chart axes */
-  --t2: 15px; /* secondary text */
-  --t3: 17px; /* body */
-  --t4: 22px; /* section headings, logged sets */
-  --t5: 32px; /* screen titles, records */
-  --t6: 44px; /* the numbers you are about to log */
-  --cond: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --t1: 12px; /* tab labels, chart axes */
+  --t2: 13px; /* secondary text */
+  --t3: 15px; /* body */
+  --t4: 16px; /* section headings, logged sets, main buttons */
+  --t5: 20px; /* screen titles, exercise names, records */
   --text: Barlow, system-ui, sans-serif;
 
   --r: 6px;
   --tap: 48px;
-  --tap-lg: 60px;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #fff;
-    --raised: #eaeef1;
-    --press: #d3dbe1;
-    --line: #cbd4db;
-    --ink: #11191f;
-    --muted: #51606c;
-    --done: #0b7a55;
+    --bg: #ffffff;
+    --panel: #f4f4f4;
+    --raised: #e8e8e8;
+    --press: #d2d2d2;
+    --line: #dadada;
+    --ink: #141414;
+    --muted: #5e5e5e;
+    --act: #141414;
+    --act-ink: #ffffff;
+    --done: #237548;
+    --done-bg: #e2f2e9;
     --danger: #b3261e;
     --left: #1f6fd6;
     --right: #d9541e;
@@ -62,6 +67,8 @@ body {
 #app { height: 100dvh; display: flex; flex-direction: column; max-width: 600px; margin: 0 auto; position: relative; }
 @media (min-width: 700px) { #app { border-inline: 1px solid var(--line); } }
 button, input, textarea, select { font: inherit; color: inherit; }
+/* Any smaller and iPhones zoom the page when you tap a field. */
+input, textarea, select { font-size: 16px; }
 button {
   background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -69,7 +76,7 @@ button {
 a { color: inherit; text-decoration: none; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 button:disabled { opacity: .4; cursor: default; }
-h1, h2, h3 { font-family: var(--cond); font-weight: 700; line-height: 1.1; text-wrap: balance; }
+h1, h2, h3 { font-weight: 600; line-height: 1.2; text-wrap: balance; }
 h1 { font-size: var(--t5); }
 h2, h3 { font-size: var(--t4); }
 ul, ol { list-style: none; padding: 0; }
@@ -113,7 +120,7 @@ p .link { padding: 0; }
   min-height: var(--tap); padding: 0 var(--s4); border-radius: var(--r); font-weight: 600; background: var(--raised);
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); text-align: center;
 }
-.btn.main { flex: 1; min-height: var(--tap-lg); background: var(--act); color: var(--act-ink); font: 700 26px/1 var(--cond); }
+.btn.main { flex: 1; background: var(--act); color: var(--act-ink); font-size: var(--t4); }
 .btn.line { background: none; box-shadow: inset 0 0 0 1px var(--line); }
 .btn.danger { color: var(--danger); }
 .btn:active, .iconbtn:active, .rows button:active, .rows a:active { background: var(--press); }
@@ -127,7 +134,7 @@ p .link { padding: 0; }
 /* A set that beat everything before it. */
 .pr { font: 700 var(--t2)/1.2 var(--text); color: var(--done); }
 .segments { display: flex; gap: 2px; }
-.segments button { flex: 1; min-height: var(--tap); padding: 0 6px; font-weight: 600; background: var(--raised); color: var(--muted); }
+.segments button { flex: 1; min-height: var(--tap); padding: 0 6px; font-weight: 600; background: var(--raised); color: var(--ink); }
 .segments button:first-child { border-radius: var(--r) 0 0 var(--r); }
 .segments button:last-child { border-radius: 0 var(--r) var(--r) 0; }
 .segments button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
@@ -168,8 +175,8 @@ textarea { resize: vertical; }
 
 /* Sheets */
 .sheet {
-  border: 0; padding: 0; width: 100%; max-width: 600px; margin: auto auto 0; max-height: 88dvh; background: var(--bg); color: var(--ink);
-  border-top: 2px solid var(--muted); overflow: hidden;
+  border: 0; padding: 0; width: 100%; max-width: 600px; margin: auto auto 0; max-height: 88dvh; background: var(--panel); color: var(--ink);
+  border-top: 1px solid var(--press); overflow: hidden;
 }
 .sheet.tall { height: 88dvh; }
 .sheet::backdrop { background: #000a; }
@@ -188,7 +195,7 @@ textarea { resize: vertical; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 
 /* Bottom of the screen */
-.foot { flex: none; background: var(--raised); padding-bottom: var(--safe-b); }
+.foot { flex: none; background: var(--panel); padding-bottom: var(--safe-b); }
 .tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
 .tabs a {
   min-height: 56px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: var(--t1); font-weight: 500;
@@ -200,7 +207,7 @@ textarea { resize: vertical; }
   display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: 0 var(--s4); background: var(--act);
   color: var(--act-ink); font-weight: 600;
 }
-.resume-name { flex: 1; min-width: 0; font: 700 var(--t4)/1 var(--cond); }
+.resume-name { flex: 1; min-width: 0; font-weight: 600; font-size: var(--t4); }
 
 /* Messages sit just above the screen's bottom buttons, whose height is --dock-h. */
 .toasts { position: relative; z-index: 5; height: 0; flex: none; }

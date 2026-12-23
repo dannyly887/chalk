@@ -478,7 +478,6 @@ function setMode(setup: StackSetup | null) {
 }
 .acts button[aria-pressed='true'] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px 0 var(--act); }
 @media (max-height: 640px) {
-  .bar h1 { font-size: 26px; }
   .bar { padding-bottom: 0; }
   .dock { gap: var(--s1); padding-top: var(--s1); }
   .go .btn { min-height: var(--tap); }

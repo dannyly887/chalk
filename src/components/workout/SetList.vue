@@ -61,12 +61,12 @@ watch(() => props.current, async () => {
 .heads span:nth-child(2) { width: 98px; }
 li { display: flex; border-top: 1px solid var(--line); }
 li:last-child { border-bottom: 1px solid var(--line); }
-.badge { width: 56px; flex: none; font: 700 var(--t4)/1 var(--cond); color: var(--muted); }
+.badge { width: 56px; flex: none; font: 600 var(--t4)/1.2 var(--text); color: var(--muted); }
 .now .badge { color: var(--ink); }
 .entries { flex: 1; min-width: 0; }
 .entry {
   width: 100%; min-height: var(--tap); display: flex; align-items: center; gap: var(--s2); padding-right: var(--s4); text-align: left;
-  font: 600 var(--t4)/1 var(--cond); color: var(--muted); white-space: nowrap;
+  font: 600 var(--t4)/1.2 var(--text); color: var(--muted); white-space: nowrap;
 }
 .entry + .entry { border-top: 1px solid var(--line); }
 .was { width: 90px; flex: none; color: var(--muted); }
@@ -82,7 +82,6 @@ li:last-child { border-bottom: 1px solid var(--line); }
   background: var(--raised); color: var(--ink); box-shadow: inset 4px 0 0 var(--act); padding-left: var(--s2);
   margin-left: calc(-1 * var(--s2)); width: calc(100% + var(--s2));
 }
-.sel .is { font-size: 28px; font-weight: 700; }
 .badge:focus-visible, .entry:focus-visible { outline-offset: -3px; }
 @media (max-width: 350px) { .badge, .heads span:nth-child(1) { width: 44px; } .was, .heads span:nth-child(2) { width: 80px; } }
 </style>

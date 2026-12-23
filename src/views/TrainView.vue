@@ -114,20 +114,16 @@ async function restore() { for (const r of starterRoutines()) await save('routin
 li { display: flex; align-items: center; border-top: 1px solid var(--line); padding-right: var(--s2); }
 /* A and B versions sit together, with no line across the pair. */
 .turn { border-top-color: transparent; }
-.on { background: var(--raised); box-shadow: inset 4px 0 0 var(--act); }
+.on { background: var(--panel); box-shadow: inset 4px 0 0 var(--act); }
 .pick {
   flex: 1; min-width: 0; min-height: 60px; display: grid; gap: 2px; align-content: center; text-align: left;
   padding: var(--s2) 0 var(--s2) var(--s4);
 }
 .pick:focus-visible { outline-offset: -3px; }
-.name { font: 700 var(--t4)/1.15 var(--cond); display: flex; align-items: baseline; gap: var(--s2); }
-.on .name { font-size: 28px; }
-.name small { font: 600 var(--t2)/1 var(--text); color: var(--act); }
-@media (prefers-color-scheme: light) {
-  .name small { color: var(--ink); text-decoration: underline 3px var(--act); text-underline-offset: 4px; }
-}
+.name { font: 600 var(--t4)/1.15 var(--text); display: flex; align-items: baseline; gap: var(--s2); }
+.name small { font-size: var(--t2); color: var(--done); }
 .remind {
-  display: flex; align-items: center; gap: var(--s2); font-weight: 500; border-left: 4px solid var(--act);
+  display: flex; align-items: center; gap: var(--s2); font-weight: 500; border-left: 4px solid var(--alert);
   padding-left: var(--s3);
 }
 .remind span { flex: 1; }

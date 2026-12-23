@@ -95,5 +95,5 @@ async function erase(e: Exercise) {
   <Sheet v-if="editing" title="Edit exercise" @close="editing = false"><ExerciseForm :exercise="ex" @saved="editing = false" /></Sheet>
 </template>
 <style scoped>
-.trend { font: 700 var(--t4)/1.15 var(--cond); }
+.trend { font: 600 var(--t4)/1.15 var(--text); }
 </style>

@@ -44,6 +44,6 @@ const facts = (w: Workout) =>
 </template>
 <style scoped>
 .date { width: 40px; flex: none; display: grid; justify-items: center; font-size: var(--t2); color: var(--muted); align-self: start; }
-.date b { font: 700 var(--t5)/1 var(--cond); color: var(--ink); }
-.name { font: 700 var(--t4)/1.15 var(--cond); }
+.date b { font: 600 var(--t5)/1.2 var(--text); color: var(--ink); }
+.name { font: 600 var(--t4)/1.15 var(--text); }
 </style>

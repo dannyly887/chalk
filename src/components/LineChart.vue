@@ -132,7 +132,7 @@ function key(ev: KeyboardEvent) {
 <style scoped>
 .chart { display: grid; gap: 4px; min-width: 0; }
 figcaption { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; }
-.read b { margin: 0 4px; font: 700 var(--t5)/1 var(--cond); font-variant-numeric: tabular-nums; }
+.read b { margin: 0 4px; font: 600 var(--t5)/1.2 var(--text); font-variant-numeric: tabular-nums; }
 .read i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
 .plot { touch-action: pan-y; min-width: 0; overflow: hidden; }
 svg { display: block; }
