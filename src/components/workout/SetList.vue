@@ -6,7 +6,7 @@ import { isDone, lastSession, previous, setBadge } from '../../lib/session'
 import type { Exercise, SetEntry, SetGroup, WorkoutItem } from '../../types'
 import Icon from '../Icon.vue'
 
-const props = defineProps<{ item: WorkoutItem; exercise?: Exercise; current: SetEntry | null }>()
+const props = defineProps<{ item: WorkoutItem; exercise?: Exercise; current: SetEntry | null; marks: Map<SetEntry, string> }>()
 const emit = defineEmits<{ select: [SetGroup, SetEntry]; change: [SetGroup] }>()
 
 const last = computed(() => lastSession(props.item.exerciseId, state.workouts))
@@ -46,7 +46,8 @@ watch(() => props.current, async () => {
             <i v-if="e.side !== 'both'" :class="e.side">{{ e.side === 'left' ? 'L' : 'R' }}</i>
             <span class="is"><span class="sr">Today </span>{{ load(e, unit, exercise) }} × {{ e.reps }}</span>
             <small v-if="setNote(e)">{{ setNote(e) }}</small>
-            <Icon v-if="e.doneAt !== null" name="check" />
+            <span v-if="marks.has(e)" class="pr">PR<span class="sr">, {{ marks.get(e) }}</span></span>
+            <Icon v-else-if="e.doneAt !== null" name="check" />
           </button>
         </div>
       </li>

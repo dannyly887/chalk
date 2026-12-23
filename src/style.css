@@ -124,6 +124,8 @@ p .link { padding: 0; }
 }
 
 /* One of several, used for every either/or choice. */
+/* A set that beat everything before it. */
+.pr { font: 700 var(--t2)/1.2 var(--text); color: var(--done); }
 .segments { display: flex; gap: 2px; }
 .segments button { flex: 1; min-height: var(--tap); padding: 0 6px; font-weight: 600; background: var(--raised); color: var(--muted); }
 .segments button:first-child { border-radius: var(--r) 0 0 var(--r); }

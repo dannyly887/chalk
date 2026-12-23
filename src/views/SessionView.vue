@@ -5,7 +5,7 @@ import { exercise, exerciseName, lifter, loadsFor, removeWithUndo, save, state, 
 import { duration, load, longDate, plural, setNote } from '../lib/format'
 import { fmt } from '../lib/units'
 import { reform, toPlain, toStack } from '../lib/stack'
-import { summary } from '../lib/stats'
+import { entriesOf, recordMarks, summary } from '../lib/stats'
 import type { SetEntry, SetGroup, StackSetup, Workout, WorkoutItem } from '../types'
 import Icon from '../components/Icon.vue'
 import SetEditor from '../components/SetEditor.vue'
@@ -14,6 +14,9 @@ import Sheet from '../components/Sheet.vue'
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 const w = computed(() => state.workouts.find((x) => x.id === props.id))
+const earlier = computed(() => state.workouts.filter((x) => x.startedAt < (w.value?.startedAt ?? 0)))
+const marks = computed(() => new Map([...new Set(w.value?.items.map((i) => i.exerciseId))].flatMap((id) =>
+  (w.value ? [...recordMarks(id, w.value, entriesOf(id, earlier.value).map((l) => l.entry), lifter)] : []))))
 const total = computed(() => (w.value ? summary(w.value, unit.value, lifter) : { sets: 0, volume: 0 }))
 const at = computed(() => state.gyms.find((g) => g.id === w.value?.gymId))
 
@@ -76,12 +79,13 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
           <button
             v-for="e in g.entries"
             :key="e.side"
-            :aria-label="`Edit ${e.side === 'both' ? '' : e.side} ${load(e, unit, exercise(i.exerciseId))} times ${e.reps}`"
+            :aria-label="`Edit ${e.side === 'both' ? '' : e.side} ${load(e, unit, exercise(i.exerciseId))} times ${e.reps}${marks.has(e) ? `, PR: ${marks.get(e)}` : ''}`"
             @click="edit(i, g, e)"
           >
             <i v-if="e.side !== 'both'" :class="e.side">{{ e.side === 'left' ? 'L' : 'R' }}</i>
             <span class="num">{{ load(e, unit, exercise(i.exerciseId)) }} × {{ e.reps }}</span>
             <small>{{ [KIND[g.kind], setNote(e)].filter(Boolean).join(', ') }}</small>
+            <span v-if="marks.has(e)" class="pr">PR</span>
           </button>
         </li>
       </ol>

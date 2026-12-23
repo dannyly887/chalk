@@ -103,6 +103,20 @@ export function newRecord(entry: SetEntry, before: SetEntry[], ex: Exercise | un
   return null
 }
 
+/** The sets of one exercise in `w` that beat everything before them, and how. `past` holds earlier sessions only. */
+export function recordMarks(exerciseId: string, w: Workout, past: SetEntry[], lifter: Lifter): Map<SetEntry, string> {
+  const marks = new Map<SetEntry, string>()
+  // Only an earlier session can be beaten. In the first one, everything would be a record.
+  const known = new Set(past.map((e) => e.side))
+  const before = [...past]
+  for (const { entry } of entriesOf(exerciseId, [w])) {
+    const beaten = known.has(entry.side) && newRecord(entry, before, lifter.exercise(exerciseId), lifter)
+    if (beaten) marks.set(entry, beaten)
+    before.push(entry)
+  }
+  return marks
+}
+
 export interface RecentRecord { exerciseId: string; side: Side; record: PersonalRecord }
 /** The newest record of each exercise, latest first. A first session doesn't count: it had nothing to beat. */
 export function recentRecords(workouts: Workout[], unit: Unit, lifter: Lifter, limit: number): RecentRecord[] {

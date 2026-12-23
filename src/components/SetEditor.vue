@@ -138,7 +138,10 @@ defineExpose({ focusWeight: () => weightBox.value?.focus() })
   </div>
 </template>
 <style scoped>
-.setup { flex: 1; min-width: 0; min-height: var(--tap); padding-left: var(--s1); text-align: left; font-size: var(--t2); font-weight: 500; line-height: 1.15; }
+.setup {
+  flex: 1; min-width: 0; min-height: var(--tap); padding-left: var(--s1); text-align: left;
+  font-size: var(--t2); font-weight: 500; line-height: 1.15;
+}
 .setup span { display: block; font-size: var(--t1); color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .rir { display: flex; align-items: center; gap: var(--s3); }
 .rir > span { font-weight: 600; color: var(--muted); }

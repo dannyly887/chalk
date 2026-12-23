@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dumbbells, newRecord, oneRepMax, recentRecords, recordsFor, seriesFor, shiftWeek, summary, weeklySets, weekStart, type Lifter } from '../src/lib/stats'
+import { dumbbells, newRecord, oneRepMax, recentRecords, recordMarks, recordsFor, seriesFor, shiftWeek, summary, weeklySets, weekStart, type Lifter } from '../src/lib/stats'
 import { seedExercises } from '../src/lib/seed'
 import { DAY, entry, ex, group, item, workout } from './helpers'
 
@@ -44,6 +44,23 @@ describe('records', () => {
     expect(newRecord(entry(100, 5), [entry(100, 5)], ex(), me)).toBeNull()
     expect(newRecord(entry(30, 5, 'left'), [entry(40, 5, 'right')], ex(), me)).toBeNull()
     expect(newRecord(entry(0, 12), [entry(0, 10)], ex(), me)).toBe('Most reps yet')
+  })
+})
+
+describe('PR marks', () => {
+  const past = [entry(100, 8), entry(100, 7)]
+  const marks = (sets: ReturnType<typeof entry>[], before = past) => {
+    const w = workout([item(sets.map((e) => group([e])))])
+    const got = recordMarks('bench', w, before, me)
+    return sets.map((e) => got.get(e) ?? null)
+  }
+  it('marks a set that beats earlier sessions and earlier sets that day', () => {
+    expect(marks([entry(105, 6), entry(105, 6), entry(110, 5)])).toEqual(['Heaviest yet', null, 'Heaviest yet'])
+    expect(marks([entry(100, 8), entry(100, 9)])).toEqual([null, 'Best est. 1-rep max'])
+  })
+  it('marks nothing in a first session, or on a side never done before', () => {
+    expect(marks([entry(100, 8), entry(120, 8)], [])).toEqual([null, null])
+    expect(marks([entry(120, 8, 'left')])).toEqual([null])
   })
 })
 

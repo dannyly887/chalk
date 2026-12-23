@@ -10,7 +10,7 @@ import {
   setLoad, setSides, suggest, swapItem, swapRoutine, type Cursor,
 } from '../lib/session'
 import { reform, rigFor, toPlain, toStack } from '../lib/stack'
-import { entriesOf, newRecord } from '../lib/stats'
+import { entriesOf, recordMarks } from '../lib/stats'
 import type { Load, SetEntry, SetGroup, SetKind, Side, StackSetup, WorkoutItem } from '../types'
 import ExerciseHistory from '../components/ExerciseHistory.vue'
 import ExercisePicker from '../components/ExercisePicker.vue'
@@ -88,11 +88,15 @@ const setName = computed(() => {
   return `set ${cur.value.item.groups.filter(isWork).indexOf(group) + 1}`
 })
 
+const past = computed(() => entriesOf(item.value?.exerciseId ?? '', state.workouts).map((l) => l.entry))
+const marks = computed(() =>
+  (w.value && item.value ? recordMarks(item.value.exerciseId, w.value, past.value, lifter) : new Map<SetEntry, string>()))
+
 const editor = ref<InstanceType<typeof SetEditor>>()
 const needsWeight = computed(() => cur.value?.entry.weight === 0 && ex.value?.equipment !== 'bodyweight' && ex.value?.equipment !== 'band')
 let loggedAt = 0
 /** The last tap on Log. Undo stays on offer until the next one. */
-const lastLog = ref<{ groupId: string; at: number; old: SetEntry[]; from: Cursor | null; text: string } | null>(null)
+const lastLog = ref<{ groupId: string; at: number; old: SetEntry[]; from: Cursor | null; text: string; record?: string } | null>(null)
 /** The sets that tap filled in, or none if they have been changed or removed since. */
 const undoable = computed(() => {
   const l = lastLog.value
@@ -121,7 +125,6 @@ function log(both = false) {
   loggedAt = Date.now()
   const { item: i, group, entry } = c
   const from = cursor.value
-  const before = entriesOf(i.exerciseId, [w.value, ...state.workouts]).map((l) => l.entry)
   const targets = both ? group.entries.filter((e) => e.doneAt === null) : [entry]
   const old = targets.map((e) => ({ ...e }))
   for (const e of targets) {
@@ -129,10 +132,7 @@ function log(both = false) {
     Object.assign(e, { weight, unit: enteredIn, stack: stack && { ...stack }, reps, rir, doneAt: loggedAt })
     if (group.kind === 'failure') e.rir = 0
   }
-  // Only an earlier session can be beaten. In the first one, everything would be a record.
-  const known = new Set(entriesOf(i.exerciseId, state.workouts).map((l) => l.entry.side))
-  const beaten = isWork(group) ? targets.filter((e) => known.has(e.side)) : []
-  const record = beaten.map((e) => newRecord(e, before, ex.value, lifter)).find(Boolean)
+  const record = targets.map((e) => marks.value.get(e)).find(Boolean)
 
   // Rest starts when the set is complete: after both sides, and not when a drop set follows.
   const complete = isDone(group)
@@ -145,7 +145,7 @@ function log(both = false) {
   const next = cursor.value && find(w.value, cursor.value)?.item
   const upNext = next && next !== i ? ` Next: ${exerciseName(next.exerciseId)}.` : ''
   const text = `${record ? `${record}: ${what}.` : `Logged ${what}.`}${upNext}`
-  lastLog.value = { groupId: group.id, at: loggedAt, old, from, text }
+  lastLog.value = { groupId: group.id, at: loggedAt, old, from, text, record: record && `PR. ${record}: ${what}` }
 }
 function unlog() { if (cur.value) { cur.value.entry.doneAt = null; stopRest() } }
 
@@ -314,6 +314,7 @@ function setMode(setup: StackSetup | null) {
           :item="item"
           :exercise="ex"
           :current="cur?.entry ?? null"
+          :marks="marks"
           @select="(g, e) => select(item!, g, e.side)"
           @change="kindOf = $event.id; panel = 'kind'"
         />
@@ -330,6 +331,7 @@ function setMode(setup: StackSetup | null) {
 
     <section v-bottom-bar class="dock" aria-label="Log a set">
       <p class="sr" role="status">{{ lastLog?.text }}</p>
+      <p v-if="lastLog?.record && undoable.length" class="pr" aria-hidden="true">{{ lastLog.record }}</p>
       <RestBar v-if="state.rest">
         <button v-if="undoable.length" aria-label="Undo the last set" @click="undoLog">Undo</button>
       </RestBar>
@@ -471,7 +473,10 @@ function setMode(setup: StackSetup | null) {
   flex: none; background: var(--bg); border-top: 1px solid var(--muted); padding: var(--s2) var(--s4) var(--safe-b);
   display: grid; gap: var(--s2);
 }
-.logged { display: flex; align-items: center; min-height: var(--tap); padding-left: var(--s3); background: var(--raised); border-radius: var(--r); }
+.logged {
+  display: flex; align-items: center; min-height: var(--tap); padding-left: var(--s3);
+  background: var(--raised); border-radius: var(--r);
+}
 .go { display: flex; gap: var(--s2); }
 .acts { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0 calc(-1 * var(--s2)); }
 .acts button {
