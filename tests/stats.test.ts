@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { newRecord, oneRepMax, recordsFor, seriesFor, shiftWeek, summary, weeklySets, weekStart } from '../src/lib/stats'
+import { DAY, entry, ex, group, item, workout } from './helpers'
+
+describe('records', () => {
+  const ws = [
+    workout([item([group([entry(200, 1)], 'warmup'), group([entry(100, 10)]), group([entry(110, 3)])])], 2000),
+    workout([item([group([entry(100, 8)])])], 1000),
+  ]
+  it('finds each record and ignores warm-ups', () => {
+    const [{ side, records }] = recordsFor('bench', ws, 'lb')
+    expect(side).toBe('both')
+    expect(Object.fromEntries(records.map((r) => [r.label, Math.round(r.value)]))).toEqual({
+      Heaviest: 110, 'Est. 1-rep max': 133, 'Most reps': 10, 'Session volume': 1330,
+    })
+  })
+  it('keeps left and right records separate', () => {
+    const r = recordsFor('bench', [workout([item([group([entry(30, 10, 'left'), entry(35, 8, 'right')])])])], 'lb')
+    expect(r.map((x) => [x.side, x.records[0].value])).toEqual([['left', 30], ['right', 35]])
+  })
+  it('compares across units', () => {
+    const r = recordsFor('bench', [workout([item([group([entry(100, 1)]), group([entry(50, 1, 'both', { unit: 'kg' })])])])], 'lb')
+    expect(r[0].records[0].value).toBeCloseTo(110.23, 1)
+  })
+  it('estimates one-rep max only up to 12 reps', () => {
+    expect(oneRepMax(100, 1)).toBe(100)
+    expect(oneRepMax(100, 12)).toBeCloseTo(140)
+    expect(oneRepMax(100, 20)).toBe(0)
+  })
+  it('announces a record only when there is something to beat on that side', () => {
+    expect(newRecord(entry(100, 5), [])).toBeNull()
+    expect(newRecord(entry(100, 5), [entry(90, 5)])).toBe('Heaviest yet')
+    expect(newRecord(entry(100, 6), [entry(100, 5)])).toBe('Best est. 1-rep max')
+    expect(newRecord(entry(100, 5), [entry(100, 5)])).toBeNull()
+    expect(newRecord(entry(30, 5, 'left'), [entry(40, 5, 'right')])).toBeNull()
+    expect(newRecord(entry(0, 12), [entry(0, 10)])).toBe('Most reps yet')
+  })
+})
+
+describe('charts and totals', () => {
+  it('gives one point per workout, oldest first', () => {
+    const ws = [workout([item([group([entry(100, 5)]), group([entry(105, 3)])])], 2000), workout([item([group([entry(95, 5)])])], 1000)]
+    expect(seriesFor('bench', ws, 'weight', 'lb')).toEqual([{ side: 'both', points: [{ t: 1000, v: 95 }, { t: 2000, v: 105 }] }])
+  })
+  it('counts a left/right pair as one set and skips warm-ups and drops', () => {
+    const start = weekStart(Date.now())
+    const w = workout([item([
+      group([entry(1, 1)], 'warmup'), group([entry(30, 10, 'left'), entry(30, 10, 'right')]), group([entry(20, 10)], 'drop'),
+    ])], start + 1000)
+    expect(weeklySets(start, [w], [ex()]).get('chest')).toBe(1)
+    expect(weeklySets(shiftWeek(start, -1), [w], [ex()]).size).toBe(0)
+    expect(summary(w, 'lb')).toEqual({ sets: 1, volume: 800 })
+  })
+  it('starts weeks on Monday', () => {
+    const sunday = new Date(2026, 11, 20, 23, 0).getTime()
+    expect(new Date(weekStart(sunday)).getDate()).toBe(14)
+    expect(new Date(weekStart(sunday + DAY)).getDate()).toBe(21)
+  })
+})

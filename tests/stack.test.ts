@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest'
+import { applySuggestion, buildGroups, buildItem, setLoad, suggest } from '../src/lib/session'
+import { stackLoad, stackWeight, toStack } from '../src/lib/stack'
+import { CENTR_3 } from '../src/lib/seed'
+import { loader } from '../src/lib/units'
+import type { StackUse } from '../src/types'
+import { entry, ex, group, item, target, workout } from './helpers'
+
+const use = (plates: number, over: Partial<StackUse> = {}): StackUse => ({ plates, ratio: 2, handles: 1, addon: false, ...over })
+const cable = ex({ id: 'cable', equipment: 'cable', stack: { ratio: 2, handles: 1 } })
+const five = loader(5, 'lb')
+const pinned = (u: StackUse, reps: number) => entry(0, reps, 'both', stackLoad(u, CENTR_3))
+
+describe('weight stacks', () => {
+  it('matches the whole table for one handle and both handles', () => {
+    for (let p = 1; p <= 16; p++) {
+      expect(stackWeight(use(p), CENTR_3)).toBe(p * 5)
+      expect(stackWeight(use(p, { handles: 2 }), CENTR_3)).toBe(p * 10)
+      expect(stackWeight(use(p, { ratio: 1 }), CENTR_3)).toBe(p * 10)
+    }
+  })
+  it('adds 2.5 lb a side for the add-on at 2:1, and 5 at 1:1', () => {
+    expect(stackWeight(use(7, { addon: true }), CENTR_3)).toBe(37.5)
+    expect(stackWeight(use(7, { addon: true, handles: 2 }), CENTR_3)).toBe(75)
+    expect(stackWeight(use(7, { addon: true, ratio: 1 }), CENTR_3)).toBe(75)
+  })
+  it('finds the pin for a typed weight, using the add-on when it fits', () => {
+    expect(toStack(35, 'lb', use(1), CENTR_3).stack).toMatchObject({ plates: 7, addon: false })
+    expect(toStack(37.5, 'lb', use(1), CENTR_3).stack).toMatchObject({ plates: 7, addon: true })
+    expect(toStack(999, 'lb', use(1), CENTR_3).stack!.plates).toBe(16)
+  })
+  it('prefills the pin, ratio and add-on from last time', () => {
+    const past = [workout([item([group([pinned(use(9, { ratio: 1, addon: true }), 7)])], { exerciseId: 'cable' })])]
+    const e = buildItem(cable, target({ sets: 1 }), 60, past, 'lb', null, CENTR_3).groups[0].entries[0]
+    expect(e).toMatchObject({ weight: 95, reps: 7, stack: { plates: 9, ratio: 1, addon: true } })
+    // A gym without that stack gets the same weight in plain pounds.
+    expect(buildItem(cable, target({ sets: 1 }), 60, past, 'lb').groups[0].entries[0]).toMatchObject({ weight: 95, stack: null })
+  })
+  it('carries a changed pin to later sets', () => {
+    const last = item([group([pinned(use(5), 8)]), group([pinned(use(5), 8)])])
+    const i = item(buildGroups(target({ sets: 2 }), false, last, 'lb', { spec: CENTR_3, setup: cable.stack! }))
+    setLoad(i, i.groups[0], i.groups[0].entries[0], stackLoad(use(6), CENTR_3))
+    expect(i.groups.map((g) => [g.entries[0].stack!.plates, g.entries[0].weight])).toEqual([[6, 30], [6, 30]])
+    expect(i.groups[0].entries[0].stack).not.toBe(i.groups[1].entries[0].stack)
+  })
+  it('suggests the next pin and stops at the last one', () => {
+    const t = target({ sets: 1 })
+    const go = (p: number) => {
+      const last = item([group([pinned(use(p), 12)])])
+      const i = item(buildGroups(t, false, last, 'lb', { spec: CENTR_3, setup: cable.stack! }))
+      const s = suggest(last, t, cable, five, 'lb', CENTR_3, i.groups)!
+      applySuggestion(i, s, five, CENTR_3)
+      return { text: s.text, e: i.groups[0].entries[0] }
+    }
+    expect(go(7).text).toBe('Go up to plate 8, 40 lb, back to 8 reps')
+    expect(go(7).e).toMatchObject({ weight: 40, reps: 8, stack: { plates: 8 } })
+    expect(go(16).e).toMatchObject({ weight: 80, reps: 13, stack: { plates: 16 } })
+  })
+})

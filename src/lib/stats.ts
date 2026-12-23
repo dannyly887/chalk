@@ -1,0 +1,137 @@
+import { convert } from './units'
+import { volumeIn } from './format'
+import { isWork } from './session'
+import type { Exercise, Muscle, SetEntry, SetGroup, Side, Unit, Workout } from '../types'
+
+export const SIDES: Side[] = ['both', 'left', 'right']
+
+/** Epley estimate. Past 12 reps it stops meaning much, so those sets are skipped. */
+export function oneRepMax(weight: number, reps: number): number {
+  if (reps < 1 || reps > 12 || weight <= 0) return 0
+  return reps === 1 ? weight : weight * (1 + reps / 30)
+}
+
+export interface Logged { workout: Workout; group: SetGroup; entry: SetEntry }
+
+/** Every logged entry of an exercise, leaving out warm-ups. */
+export function entriesOf(exerciseId: string, workouts: Workout[]): Logged[] {
+  const out: Logged[] = []
+  for (const workout of workouts)
+    for (const item of workout.items)
+      if (item.exerciseId === exerciseId)
+        for (const group of item.groups)
+          if (group.kind !== 'warmup') for (const entry of group.entries) if (entry.doneAt !== null) out.push({ workout, group, entry })
+  return out
+}
+
+export interface PersonalRecord { label: string; value: number; set: SetEntry | null; at: number }
+export interface SideRecords { side: Side; records: PersonalRecord[] }
+
+export function recordsFor(exerciseId: string, workouts: Workout[], unit: Unit): SideRecords[] {
+  const all = entriesOf(exerciseId, workouts)
+  return SIDES.flatMap((side) => {
+    const list = all.filter((l) => l.entry.side === side)
+    if (!list.length) return []
+    const best = (label: string, score: (e: SetEntry) => number, tie: (e: SetEntry) => number): PersonalRecord | null => {
+      let top: Logged | null = null
+      let hi = 0
+      for (const l of list) {
+        const v = score(l.entry)
+        // Equal scores: the better tiebreak wins, then the earlier day, because that is when it was set.
+        if (v <= 0) continue
+        const better = !top || v > hi + 1e-6
+        const same = top && Math.abs(v - hi) <= 1e-6
+        if (better || (same && (tie(l.entry) > tie(top!.entry) || (tie(l.entry) === tie(top!.entry) && l.entry.doneAt! < top!.entry.doneAt!)))) {
+          top = l
+          hi = v
+        }
+      }
+      return top && { label, value: hi, set: top.entry, at: top.workout.startedAt }
+    }
+    const w = (e: SetEntry) => convert(e.weight, e.unit, unit)
+    const byDay = new Map<Workout, number>()
+    for (const l of list) byDay.set(l.workout, (byDay.get(l.workout) ?? 0) + volumeIn(l.entry, unit))
+    const [day, vol] = [...byDay].sort((a, b) => b[1] - a[1])[0]
+    const records = [
+      best('Heaviest', w, (e) => e.reps),
+      best('Est. 1-rep max', (e) => oneRepMax(w(e), e.reps), w),
+      best('Most reps', (e) => e.reps, w),
+      vol > 0 ? { label: 'Session volume', value: vol, set: null, at: day.startedAt } : null,
+    ].filter((r): r is PersonalRecord => r !== null)
+    return [{ side, records }]
+  })
+}
+
+/** What a just-logged set beat, compared with the same side only. null on the first ever session. */
+export function newRecord(entry: SetEntry, before: SetEntry[]): string | null {
+  const past = before.filter((e) => e.side === entry.side)
+  if (!past.length) return null
+  const kg = (e: SetEntry) => convert(e.weight, e.unit, 'kg')
+  if (entry.weight > 0 && kg(entry) > Math.max(...past.map(kg)) + 1e-6) return 'Heaviest yet'
+  const orm = oneRepMax(kg(entry), entry.reps)
+  if (orm > 0 && orm > Math.max(...past.map((e) => oneRepMax(kg(e), e.reps))) + 1e-6) return 'Best est. 1-rep max'
+  if (entry.reps > Math.max(...past.map((e) => e.reps)) && past.every((e) => e.weight === 0) && entry.weight === 0) return 'Most reps yet'
+  return null
+}
+
+export type Metric = 'orm' | 'weight' | 'reps' | 'volume'
+export interface Point { t: number; v: number }
+
+/** One point per workout and side. */
+export function seriesFor(exerciseId: string, workouts: Workout[], metric: Metric, unit: Unit): { side: Side; points: Point[] }[] {
+  const all = entriesOf(exerciseId, workouts)
+  return SIDES.flatMap((side) => {
+    const byDay = new Map<Workout, number>()
+    for (const { workout, entry } of all) {
+      if (entry.side !== side) continue
+      const w = convert(entry.weight, entry.unit, unit)
+      const prev = byDay.get(workout) ?? 0
+      if (metric === 'volume') byDay.set(workout, prev + w * entry.reps)
+      else byDay.set(workout, Math.max(prev, metric === 'orm' ? oneRepMax(w, entry.reps) : metric === 'weight' ? w : entry.reps))
+    }
+    const points = [...byDay].map(([w, v]) => ({ t: w.startedAt, v })).filter((p) => p.v > 0).sort((a, b) => a.t - b.t)
+    return points.length ? [{ side, points }] : []
+  })
+}
+
+/** Monday 00:00 local time of the week holding `t`. */
+export function weekStart(t: number): number {
+  const d = new Date(t)
+  d.setHours(0, 0, 0, 0)
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
+  return d.getTime()
+}
+export function shiftWeek(start: number, weeks: number): number {
+  const d = new Date(start)
+  d.setDate(d.getDate() + weeks * 7)
+  return d.getTime()
+}
+
+/** Working sets per main muscle. A left and right pair is one set. */
+export function weeklySets(start: number, workouts: Workout[], exercises: Exercise[]): Map<Muscle, number> {
+  const end = shiftWeek(start, 1)
+  const muscle = new Map(exercises.map((e) => [e.id, e.muscle]))
+  const out = new Map<Muscle, number>()
+  for (const w of workouts) {
+    if (w.startedAt < start || w.startedAt >= end) continue
+    for (const i of w.items) {
+      const m = muscle.get(i.exerciseId)
+      const n = i.groups.filter((g) => isWork(g) && g.entries.some((e) => e.doneAt !== null)).length
+      if (m && n) out.set(m, (out.get(m) ?? 0) + n)
+    }
+  }
+  return out
+}
+
+export function summary(w: Workout, unit: Unit): { sets: number; volume: number } {
+  let sets = 0
+  let volume = 0
+  for (const i of w.items)
+    for (const g of i.groups) {
+      const done = g.entries.filter((e) => e.doneAt !== null)
+      if (g.kind === 'warmup' || !done.length) continue
+      if (isWork(g)) sets++
+      volume += done.reduce((s, e) => s + volumeIn(e, unit), 0)
+    }
+  return { sets, volume }
+}
