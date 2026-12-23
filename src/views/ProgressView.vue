@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { liveExercises, state, unit } from '../store'
-import { ago, cap, plural, shortDate } from '../lib/format'
+import { lastDone, searchExercises, state, unit } from '../store'
+import { ago, cap, dayTime, plural, shortDate } from '../lib/format'
 import { showWeight } from '../lib/units'
 import { shiftWeek, weeklySets, weekStart } from '../lib/stats'
 import { MUSCLES } from '../types'
@@ -17,17 +17,10 @@ const total = computed(() => [...sets.value.values()].reduce((a, b) => a + b, 0)
 
 const q = ref('')
 const adding = ref(false)
-const lastDone = computed(() => {
-  const m = new Map<string, number>()
-  for (const w of state.workouts) for (const i of w.items) if (!m.has(i.exerciseId)) m.set(i.exerciseId, w.startedAt)
-  return m
-})
-const list = computed(() => {
-  const words = q.value.toLowerCase().split(/\s+/).filter(Boolean)
-  return liveExercises.value
-    .filter((e) => (words.length ? words.every((x) => `${e.name} ${e.muscle}`.toLowerCase().includes(x)) : lastDone.value.has(e.id)))
-    .sort((a, b) => (lastDone.value.get(b.id) ?? 0) - (lastDone.value.get(a.id) ?? 0))
-})
+const list = computed(() =>
+  searchExercises(q.value)
+    .filter((e) => q.value.trim() || lastDone.value.has(e.id))
+    .sort((a, b) => (lastDone.value.get(b.id) ?? 0) - (lastDone.value.get(a.id) ?? 0)))
 const body = computed(() => state.bodyweights.at(-1))
 </script>
 <template>
@@ -55,7 +48,7 @@ const body = computed(() => state.bodyweights.at(-1))
       <p class="muted small">Counts each exercise’s main muscle. Left and right together are one set.</p>
     </section>
 
-    <RouterLink to="/body" class="card link"><span class="grow"><h3>Body weight</h3><span class="muted small">{{ body ? `${showWeight(body.weight, body.unit, unit)} ${unit} on ${shortDate(new Date(`${body.day}T12:00`).getTime())}` : 'Log your weight and see the trend' }}</span></span><Icon name="right" class="muted" /></RouterLink>
+    <RouterLink to="/body" class="card link"><span class="grow"><h3>Body weight</h3><span class="muted small">{{ body ? `${showWeight(body.weight, body.unit, unit)} ${unit} on ${shortDate(dayTime(body.day))}` : 'Log your weight and see the trend' }}</span></span><Icon name="right" class="muted" /></RouterLink>
 
     <h2>Exercises</h2>
     <input

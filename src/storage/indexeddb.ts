@@ -9,7 +9,9 @@ const LOCAL = 'local'
 let opening: Promise<IDBPDatabase> | null = null
 function open() {
   opening ??= openDB('chalk', 1, {
-    upgrade(db, _old, _new, tx) {
+    upgrade(db, from, _to, tx) {
+      // Later versions add their own step below. Creating a table twice would fail.
+      if (from >= 1) return
       for (const t of TABLES) db.createObjectStore(t, { keyPath: 'id' })
       db.createObjectStore(LOCAL)
       for (const e of seedExercises()) void tx.objectStore('exercises').put(e)

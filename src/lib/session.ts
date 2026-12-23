@@ -98,6 +98,14 @@ export const pickTarget = (t: Target): Target => ({
   sets: t.sets, repsMin: t.repsMin, repsMax: t.repsMax, weight: t.weight, unit: t.unit, rir: t.rir,
 })
 
+/** What a newly added exercise aims for. */
+export const newTarget = (unit: Unit): Target => ({ sets: 2, repsMin: 6, repsMax: 8, weight: 0, unit, rir: null })
+
+/** A working set's number, or a letter for the other kinds. */
+export const setBadge = (item: WorkoutItem, g: SetGroup): string =>
+  ({ warmup: 'W', drop: 'D', failure: 'F', work: String(item.groups.filter(isWork).indexOf(g) + 1) })[g.kind]
+export const itemDone = (i: WorkoutItem): boolean => i.groups.length > 0 && i.groups.every(isDone)
+
 export interface Cursor { itemId: string; groupId: string; side: Side }
 
 /** The next thing to log: the rest of this exercise first, then onward through the list, then back round. */

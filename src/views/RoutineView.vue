@@ -5,6 +5,7 @@ import { exercise, exerciseName, gymHas, loadsFor, remove, save, state, toast, u
 import { vBottomBar } from '../bottomBar'
 import { clock, repRange } from '../lib/format'
 import { uuid } from '../lib/ids'
+import { newTarget } from '../lib/session'
 import { convertLoad, showWeight } from '../lib/units'
 import type { Routine, RoutineItem } from '../types'
 import ExercisePicker from '../components/ExercisePicker.vue'
@@ -45,7 +46,7 @@ onBeforeUnmount(() => { flush(); document.removeEventListener('visibilitychange'
 function add(ids: string[]) {
   adding.value = false
   for (const exerciseId of ids)
-    routine.value!.items.push({ id: uuid(), exerciseId, sets: 2, repsMin: 6, repsMax: 8, weight: 0, unit: unit.value, rir: null, restSec: state.settings.restSec })
+    routine.value!.items.push({ id: uuid(), exerciseId, ...newTarget(unit.value), restSec: state.settings.restSec })
 }
 function move(i: RoutineItem, by: number) {
   const items = routine.value!.items

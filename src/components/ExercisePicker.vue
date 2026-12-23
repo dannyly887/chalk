@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { MUSCLES, type Exercise, type Muscle } from '../types'
-import { gym, gymHas, liveExercises } from '../store'
+import { gym, gymHas, searchExercises } from '../store'
 import { cap } from '../lib/format'
 import Sheet from './Sheet.vue'
 import Icon from './Icon.vue'
@@ -16,13 +16,7 @@ const everything = ref(false)
 const creating = ref(false)
 const chosen = ref<string[]>([])
 
-const matches = computed(() => {
-  const words = q.value.toLowerCase().split(/\s+/).filter(Boolean)
-  return liveExercises.value.filter((e) => {
-    const hay = `${e.name} ${e.muscle} ${e.equipment}`.toLowerCase().replace(/-/g, ' ')
-    return e.id !== props.exclude && (!muscle.value || e.muscle === muscle.value) && words.every((w) => hay.includes(w.replace(/-/g, ' ')))
-  })
-})
+const matches = computed(() => searchExercises(q.value).filter((e) => e.id !== props.exclude && (!muscle.value || e.muscle === muscle.value)))
 const fits = computed(() => matches.value.filter((e) => gymHas(e)))
 const hidden = computed(() => matches.value.length - fits.value.length)
 const lists = computed(() => {

@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { exercise, exerciseName, lifter, loadsFor, remove, save, state, toast, unit } from '../store'
-import { duration, load, longDate, plural } from '../lib/format'
+import { duration, load, longDate, plural, setNote } from '../lib/format'
 import { fmt } from '../lib/units'
 import { reform, stackLoad, toPlain, toStack, usesStack } from '../lib/stack'
 import { dumbbells, summary } from '../lib/stats'
@@ -77,7 +77,7 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
           >
             <i v-if="e.side !== 'both'">{{ e.side === 'left' ? 'L' : 'R' }}</i>
             <span class="num">{{ load(e, unit, exercise(i.exerciseId)) }} × {{ e.reps }}</span>
-            <small>{{ [KIND[g.kind], e.stack && `#${e.stack.plates}${e.stack.addon ? '+' : ''}`, e.rir !== null && `RIR ${e.rir}${e.rir === 4 ? '+' : ''}`].filter(Boolean).join(', ') }}</small>
+            <small>{{ [KIND[g.kind], setNote(e)].filter(Boolean).join(', ') }}</small>
           </button>
         </li>
       </ol>

@@ -3,11 +3,11 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { discardActive, exercise, exerciseName, finishActive, gym, gymHas, lifter, loadsFor, save, setUnit, spec, state, toast, unit } from '../store'
 import { vBottomBar } from '../bottomBar'
-import { now, startRest, stopRest } from '../rest'
-import { ago, clock, groupText, load, plural, repRange } from '../lib/format'
+import { startRest, stopRest } from '../rest'
+import { ago, groupText, load, plural, repRange, setNote } from '../lib/format'
 import { fmt } from '../lib/units'
 import {
-  addSet, applySuggestion, buildGroups, buildItem, find, hasDone, isDone, isWork, lastSession, nextUp,
+  addSet, applySuggestion, buildGroups, buildItem, find, hasDone, isDone, isWork, itemDone, lastSession, newTarget, nextUp, setBadge,
   setLoad, setSides, suggest, swapItem, swapRoutine, type Cursor,
 } from '../lib/session'
 import { reform, rigFor, stackLoad, toPlain, toStack, usesStack } from '../lib/stack'
@@ -20,6 +20,7 @@ import RestBar from '../components/RestBar.vue'
 import Sheet from '../components/Sheet.vue'
 import Stepper from '../components/Stepper.vue'
 import SwapSheet from '../components/SwapSheet.vue'
+import WorkoutClock from '../components/WorkoutClock.vue'
 
 const router = useRouter()
 const w = computed(() => state.active)
@@ -48,7 +49,6 @@ const uni = computed(() => {
   return todo ? todo.entries.length === 2 : !!ex.value?.unilateral
 })
 const totals = computed(() => (w.value ? summary(w.value, unit.value, lifter) : { sets: 0, volume: 0 }))
-const itemDone = (i: WorkoutItem) => i.groups.length > 0 && i.groups.every(isDone)
 const nDone = computed(() => w.value?.items.filter(itemDone).length ?? 0)
 
 const key = (gs: SetGroup[]) => JSON.stringify(gs.filter(isWork).map((g) => g.entries.map((e) => [e.weight, e.reps, e.stack?.plates])))
@@ -73,12 +73,10 @@ const resume = (from?: string | null) => {
   cursor.value = nextUp(w.value, from ?? item.value?.id)
 }
 
-const number = (i: WorkoutItem, g: SetGroup) => i.groups.filter(isWork).indexOf(g) + 1
-const badge = (i: WorkoutItem, g: SetGroup) => ({ warmup: 'W', drop: 'D', failure: 'F', work: String(number(i, g)) })[g.kind]
 const setName = computed(() => {
   if (!cur.value) return ''
   const { group } = cur.value
-  return group.kind === 'warmup' ? 'warm-up' : group.kind === 'drop' ? 'drop set' : `set ${number(cur.value.item, group)}`
+  return group.kind === 'warmup' ? 'warm-up' : group.kind === 'drop' ? 'drop set' : `set ${cur.value.item.groups.filter(isWork).indexOf(group) + 1}`
 })
 
 const weightBox = ref<InstanceType<typeof Stepper>>()
@@ -206,8 +204,7 @@ function add(ids: string[]) {
   for (const id of ids) {
     const e = exercise(id)
     if (!e) continue
-    const target = { sets: 2, repsMin: 6, repsMax: 8, weight: 0, unit: unit.value, rir: null }
-    w.value.items.push(buildItem(e, target, state.settings.restSec, state.workouts, unit.value, null, spec.value))
+    w.value.items.push(buildItem(e, newTarget(unit.value), state.settings.restSec, state.workouts, unit.value, null, spec.value))
     first ??= w.value.items.at(-1)
   }
   if (first && !item.value?.groups.some((g) => hasDone(g) && !isDone(g))) jump(first)
@@ -278,8 +275,6 @@ function byPlate(on: boolean) {
   for (const g of c.item.groups) for (const e of g.entries) if (e.doneAt === null || e === c.entry) if (on !== !!e.stack) change(e)
   void save('exercises', { ...ex.value, stack: on ? setup : null })
 }
-const rowNote = (e: SetEntry) =>
-  [e.stack && `#${e.stack.plates}${e.stack.addon ? '+' : ''}`, e.rir !== null && `RIR ${e.rir}${e.rir === 4 ? '+' : ''}`].filter(Boolean).join(' ')
 
 // Keep the set being logged in view above the dock.
 const list = ref<HTMLElement>()
@@ -291,7 +286,7 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
       <header class="bar">
         <RouterLink class="iconbtn" to="/" aria-label="Minimize workout"><Icon name="down" /></RouterLink>
         <span class="bar-name">{{ w.name }}</span>
-        <span class="num muted">{{ clock((now - w.startedAt) / 1000) }}</span>
+        <WorkoutClock :since="w.startedAt" />
         <button class="bar-end" @click="panel = 'finish'">Finish</button>
       </header>
 
@@ -311,10 +306,10 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
             <button
               class="badge"
               :class="g.kind"
-              :aria-label="`Set ${badge(item, g)}: change type or remove`"
+              :aria-label="`Set ${setBadge(item, g)}: change type or remove`"
               @click="kindOf = g.id; panel = 'kind'"
             >
-              {{ badge(item, g) }}
+              {{ setBadge(item, g) }}
             </button>
             <button
               v-for="e in g.entries"
@@ -325,7 +320,7 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
               @click="select(item, g, e.side)"
             >
               <i v-if="e.side !== 'both'">{{ e.side === 'left' ? 'L' : 'R' }}</i>
-              <span class="what"><span class="num">{{ load(e, unit, ex) }} × {{ e.reps }}</span><small v-if="rowNote(e)">{{ rowNote(e) }}</small></span>
+              <span class="what"><span class="num">{{ load(e, unit, ex) }} × {{ e.reps }}</span><small v-if="setNote(e)">{{ setNote(e) }}</small></span>
               <Icon v-if="e.doneAt !== null" name="check" />
             </button>
           </li>
@@ -479,7 +474,7 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
       </div>
     </Sheet>
 
-    <Sheet v-if="panel === 'kind' && kindGroup && item" :title="`Set ${badge(item, kindGroup)}`" @close="panel = null">
+    <Sheet v-if="panel === 'kind' && kindGroup && item" :title="`Set ${setBadge(item, kindGroup)}`" @close="panel = null">
       <div class="rows">
         <button
           v-for="k in KINDS"

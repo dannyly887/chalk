@@ -226,5 +226,21 @@ export async function importData(data: Data, mode: 'merge' | 'replace'): Promise
   return true
 }
 
+/** When each exercise was last done. */
+export const lastDone = computed(() => {
+  const out = new Map<string, number>()
+  for (const w of state.workouts) for (const i of w.items) if (!out.has(i.exerciseId)) out.set(i.exerciseId, w.startedAt)
+  return out
+})
+/** Exercises whose name, muscle or equipment has every word typed. */
+export function searchExercises(text: string): Exercise[] {
+  const plain = (s: string) => s.toLowerCase().replace(/-/g, ' ')
+  const words = plain(text).split(/\s+/).filter(Boolean)
+  return liveExercises.value.filter((e) => {
+    const hay = plain(`${e.name} ${e.muscle} ${e.equipment}`)
+    return words.every((w) => hay.includes(w))
+  })
+}
+
 export const nextRoutine = computed(() => nextInRotation(state.routines, state.workouts))
 export const today = () => dayKey(Date.now())
