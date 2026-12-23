@@ -10,13 +10,13 @@ import {
   addSet, applySuggestion, buildGroups, buildItem, find, hasDone, isDone, isWork, itemDone, lastSession, newTarget, nextUp, setBadge,
   setLoad, setSides, suggest, swapItem, swapRoutine, type Cursor,
 } from '../lib/session'
-import { reform, rigFor, stackLoad, toPlain, toStack, usesStack } from '../lib/stack'
-import { dumbbells, entriesOf, newRecord, summary } from '../lib/stats'
-import type { Load, SetEntry, SetGroup, SetKind, Side, StackUse, WorkoutItem } from '../types'
+import { reform, rigFor, toPlain, toStack } from '../lib/stack'
+import { entriesOf, newRecord, summary } from '../lib/stats'
+import type { Load, SetEntry, SetGroup, SetKind, Side, StackSetup, WorkoutItem } from '../types'
 import ExercisePicker from '../components/ExercisePicker.vue'
 import Icon from '../components/Icon.vue'
-import PinControls from '../components/PinControls.vue'
 import RestBar from '../components/RestBar.vue'
+import SetEditor from '../components/SetEditor.vue'
 import Sheet from '../components/Sheet.vue'
 import Stepper from '../components/Stepper.vue'
 import SwapSheet from '../components/SwapSheet.vue'
@@ -79,7 +79,7 @@ const setName = computed(() => {
   return group.kind === 'warmup' ? 'warm-up' : group.kind === 'drop' ? 'drop set' : `set ${cur.value.item.groups.filter(isWork).indexOf(group) + 1}`
 })
 
-const weightBox = ref<InstanceType<typeof Stepper>>()
+const editor = ref<InstanceType<typeof SetEditor>>()
 const needsWeight = computed(() => cur.value?.entry.weight === 0 && ex.value?.equipment !== 'bodyweight' && ex.value?.equipment !== 'band')
 let loggedAt = 0
 function log(both = false) {
@@ -91,7 +91,7 @@ function log(both = false) {
   if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
   if (needsWeight.value) {
     toast('Enter a weight first.')
-    return weightBox.value?.focus()
+    return editor.value?.focusWeight()
   }
   loggedAt = Date.now()
   const { item: i, group, entry } = c
@@ -247,33 +247,18 @@ async function discard() {
 }
 
 const apply = (l: Load) => { if (cur.value) setLoad(cur.value.item, cur.value.group, cur.value.entry, l) }
-const weight = computed({
-  get: () => (cur.value ? toPlain(cur.value.entry, unit.value).weight : 0),
-  set: (n) => apply({ weight: n, unit: unit.value, stack: null }),
-})
-
-// Weight stacks: pick a pin, and the pounds follow.
-const canStack = computed(() => !!spec.value && usesStack(ex.value))
-const pin = computed(() => cur.value?.entry.stack ?? null)
-function setPin(part: Partial<StackUse>) {
-  if (!pin.value || !spec.value) return
-  const next = { ...pin.value, ...part }
-  apply(stackLoad(next, spec.value))
-  // The setup is remembered for this exercise. The pin itself comes from the last session.
-  if (ex.value && (part.ratio || part.handles)) void save('exercises', { ...ex.value, stack: { ratio: next.ratio, handles: next.handles } })
-}
-const plates = computed({ get: () => pin.value?.plates ?? 1, set: (n) => setPin({ plates: n }) })
-const lastSetup = ref<{ id: string; ratio: 1 | 2; handles: 1 | 2 } | null>(null)
-function byPlate(on: boolean) {
+// How the weight is entered is remembered for the exercise. The numbers come from the last session.
+const keepSetup = (stack: StackSetup | null) => { if (ex.value) void save('exercises', { ...ex.value, stack }) }
+function setMode(setup: StackSetup | null) {
   const c = cur.value
-  if (!c || !ex.value || !spec.value || on === !!pin.value) return
-  const kept = lastSetup.value?.id === ex.value.id ? lastSetup.value : null
-  const setup = { ratio: kept?.ratio ?? 2, handles: kept?.handles ?? (ex.value.equipment === 'smith' ? 2 : 1) } as const
-  if (pin.value) lastSetup.value = { id: ex.value.id, ratio: pin.value.ratio, handles: pin.value.handles }
-  // The way of entering applies to every set still to do, so the exercise doesn't end up mixed.
-  const change = (e: SetEntry) => reform(e, on ? toStack(e.weight, e.unit, setup, spec.value!) : toPlain(e, unit.value))
-  for (const g of c.item.groups) for (const e of g.entries) if (e.doneAt === null || e === c.entry) if (on !== !!e.stack) change(e)
-  void save('exercises', { ...ex.value, stack: on ? setup : null })
+  const stack = spec.value
+  if (!c || !stack) return
+  // It applies to every set still to do, so the exercise doesn't end up mixed.
+  for (const g of c.item.groups)
+    for (const e of g.entries)
+      if ((e.doneAt === null || e === c.entry) && !setup === !!e.stack)
+        reform(e, setup ? toStack(e.weight, e.unit, setup, stack) : toPlain(e, unit.value))
+  keepSetup(setup)
 }
 
 // Keep the set being logged in view above the dock.
@@ -339,58 +324,19 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
     <section v-bottom-bar class="dock" aria-label="Log a set">
       <RestBar v-if="state.rest" />
       <template v-if="cur">
-        <PinControls
-          v-if="canStack"
-          :pin="pin"
-          :spec="spec!"
-          :smith="ex?.equipment === 'smith'"
-          @mode="byPlate"
-          @change="setPin"
+        <SetEditor
+          ref="editor"
+          :entry="cur.entry"
+          :exercise="ex"
+          :spec="spec"
+          :loads="loads"
+          :ask-rir="state.settings.trackRir && (cur.group.kind === 'work' || cur.group.kind === 'drop')"
+          @load="apply"
+          @mode="setMode"
+          @setup="keepSetup"
+          @reps="cur.entry.reps = $event"
+          @rir="cur.entry.rir = $event"
         />
-        <div class="pair">
-          <Stepper
-            v-if="pin"
-            v-model="plates"
-            :label="`= ${load(cur.entry, unit, ex)} ${unit}`"
-            name="Plate number"
-            whole
-            :min="1"
-            :max="spec!.plates"
-          />
-          <Stepper
-            v-else
-            ref="weightBox"
-            v-model="weight"
-            :label="dumbbells(ex, cur.entry.side) === 2 ? `${unit} each` : unit"
-            name="Weight"
-            :loads="loads"
-            :show="weight === 0 && ex?.equipment === 'bodyweight' ? 'BW' : undefined"
-          />
-          <Stepper
-            v-model="cur.entry.reps"
-            label="reps"
-            name="Reps"
-            whole
-            :min="1"
-            :max="200"
-          />
-        </div>
-        <div
-          v-if="state.settings.trackRir && (cur.group.kind === 'work' || cur.group.kind === 'drop')"
-          class="rir"
-          role="group"
-          aria-label="Reps in reserve"
-        >
-          <span>RIR</span>
-          <button
-            v-for="n in [0, 1, 2, 3, 4]"
-            :key="n"
-            :aria-pressed="cur.entry.rir === n"
-            @click="cur.entry.rir = cur.entry.rir === n ? null : n"
-          >
-            {{ n }}{{ n === 4 ? '+' : '' }}
-          </button>
-        </div>
         <div class="go">
           <template v-if="cur.entry.doneAt === null">
             <button v-if="cur.group.entries.length > 1 && !hasDone(cur.group)" class="btn alt" @click="log(true)">Both same</button>
@@ -550,10 +496,6 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
   --surface: #ffffff1f; --sunk: var(--dock-2); --ink: var(--dock-ink); --muted: var(--dock-muted); --line: #ffffff38; --on-ink: var(--dock);
   flex: none; background: var(--dock); color: var(--dock-ink); padding: 10px 12px var(--safe-b); display: grid; gap: 8px; border-radius: 18px 18px 0 0;
 }
-.rir { display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 6px; align-items: center; }
-.rir span { font-weight: 600; font-size: 14px; color: var(--dock-muted); padding: 0 4px; }
-.rir button { min-height: 44px; border-radius: 10px; background: var(--dock-2); font-weight: 600; }
-.rir button[aria-pressed='true'] { background: var(--dock-ink); color: var(--dock); }
 .go { display: flex; gap: 8px; }
 .go .main { min-height: 64px; font-size: 28px; }
 .alt { min-height: 64px; background: var(--dock-2); }

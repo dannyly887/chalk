@@ -4,14 +4,12 @@ import { useRouter } from 'vue-router'
 import { exercise, exerciseName, lifter, loadsFor, remove, save, state, toast, unit } from '../store'
 import { duration, load, longDate, plural, setNote } from '../lib/format'
 import { fmt } from '../lib/units'
-import { reform, stackLoad, toPlain, toStack, usesStack } from '../lib/stack'
-import { dumbbells, summary } from '../lib/stats'
-import type { Load, SetEntry, SetGroup, StackUse, Workout, WorkoutItem } from '../types'
+import { reform, toPlain, toStack } from '../lib/stack'
+import { summary } from '../lib/stats'
+import type { SetEntry, SetGroup, StackSetup, Workout, WorkoutItem } from '../types'
 import Icon from '../components/Icon.vue'
-import PinControls from '../components/PinControls.vue'
-import Segments from '../components/Segments.vue'
+import SetEditor from '../components/SetEditor.vue'
 import Sheet from '../components/Sheet.vue'
-import Stepper from '../components/Stepper.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
@@ -22,20 +20,14 @@ const at = computed(() => state.gyms.find((g) => g.id === w.value?.gymId))
 const editing = ref<{ item: WorkoutItem; group: SetGroup; entry: SetEntry } | null>(null)
 const draft = ref<SetEntry | null>(null)
 const ex = computed(() => (editing.value ? exercise(editing.value.item.exerciseId) : undefined))
-const spec = computed(() => (usesStack(ex.value) ? at.value?.stack ?? null : null))
 function edit(item: WorkoutItem, group: SetGroup, entry: SetEntry) {
   editing.value = { item, group, entry }
   draft.value = JSON.parse(JSON.stringify(entry))
 }
-const put = (l: Load) => { Object.assign(draft.value!, l) }
-const weight = computed({
-  get: () => toPlain(draft.value!, unit.value).weight,
-  set: (n) => put({ weight: n, unit: unit.value, stack: null }),
-})
-const setPin = (part: Partial<StackUse>) => put(stackLoad({ ...draft.value!.stack!, ...part }, spec.value!))
-const byPlate = (on: boolean) => {
-  if (on === !!draft.value!.stack) return
-  reform(draft.value!, on ? toStack(draft.value!.weight, draft.value!.unit, { ratio: 2, handles: ex.value?.equipment === 'smith' ? 2 : 1 }, spec.value!) : toPlain(draft.value!, unit.value))
+function setMode(setup: StackSetup | null) {
+  const e = draft.value
+  const stack = at.value?.stack
+  if (e && stack) reform(e, setup ? toStack(e.weight, e.unit, setup, stack) : toPlain(e, unit.value))
 }
 function apply() {
   Object.assign(editing.value!.entry, draft.value)
@@ -93,45 +85,17 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
   <main v-else class="page"><h1>Workout not found</h1><RouterLink class="btn" to="/history">Back to history</RouterLink></main>
 
   <Sheet v-if="editing && draft" :title="exerciseName(editing.item.exerciseId)" @close="editing = null">
-    <PinControls
-      v-if="spec"
-      :pin="draft.stack"
-      :spec="spec"
-      :smith="ex?.equipment === 'smith'"
-      @mode="byPlate"
-      @change="setPin"
+    <SetEditor
+      :entry="draft"
+      :exercise="ex"
+      :spec="at?.stack ?? null"
+      :loads="loadsFor(ex, at)"
+      ask-rir
+      @load="Object.assign(draft, $event)"
+      @mode="setMode"
+      @reps="draft.reps = $event"
+      @rir="draft.rir = $event"
     />
-    <div class="pair">
-      <Stepper
-        v-if="spec && draft.stack"
-        :model-value="draft.stack.plates"
-        :label="`= ${load(draft, unit, ex)} ${unit}`"
-        name="Plate number"
-        whole
-        :min="1"
-        :max="spec.plates"
-        @update:model-value="setPin({ plates: $event })"
-      />
-      <Stepper
-        v-else
-        v-model="weight"
-        :label="dumbbells(ex, draft.side) === 2 ? `${unit} each` : unit"
-        name="Weight"
-        :loads="loadsFor(ex, at)"
-      />
-      <Stepper
-        v-model="draft.reps"
-        label="reps"
-        name="Reps"
-        whole
-        :min="1"
-        :max="200"
-      />
-    </div>
-    <div class="field">
-      Reps in reserve
-      <Segments v-model="draft.rir" label="Reps in reserve" :options="[{ value: null, label: 'None' }, ...[0, 1, 2, 3, 4].map((n) => ({ value: n, label: n === 4 ? '4+' : String(n) }))]" />
-    </div>
     <button class="btn main" @click="apply">Save set</button>
     <button class="btn line danger" @click="dropEntry">Remove set</button>
   </Sheet>
