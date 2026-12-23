@@ -80,9 +80,13 @@ const setName = computed(() => {
   return group.kind === 'warmup' ? 'warm-up' : group.kind === 'drop' ? 'drop set' : `set ${number(cur.value.item, group)}`
 })
 
+let loggedAt = 0
 function log(both = false) {
+  // The next set takes this button's place at once, so a double tap would log that too.
+  if (Date.now() - loggedAt < 500) return
   const c = cur.value
   if (!c || !w.value || c.entry.doneAt !== null) return
+  loggedAt = Date.now()
   const { item: i, group, entry } = c
   const from = cursor.value
   const before = entriesOf(i.exerciseId, [w.value, ...state.workouts]).map((l) => l.entry)
