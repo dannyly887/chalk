@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount } from 'vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { fmt, stepTo, type Loader } from '../lib/units'
 import Icon from './Icon.vue'
 
@@ -26,6 +26,9 @@ function release() { window.clearTimeout(wait); window.clearInterval(repeat) }
 function tap(dir: 1 | -1) { if (held) held = false; else bump(dir) }
 onBeforeUnmount(release)
 
+const input = ref<HTMLInputElement>()
+defineExpose({ focus: () => input.value?.focus() })
+
 function typed(ev: Event) {
   const input = ev.target as HTMLInputElement
   const n = Number(input.value.trim().replace(',', '.'))
@@ -42,6 +45,7 @@ function typed(ev: Event) {
   >
     <label>
       <input
+        ref="input"
         :value="show ?? fmt(model).replace(/,/g, '')"
         :inputmode="whole ? 'numeric' : 'decimal'"
         enterkeyhint="done"

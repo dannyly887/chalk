@@ -80,12 +80,20 @@ const setName = computed(() => {
   return group.kind === 'warmup' ? 'warm-up' : group.kind === 'drop' ? 'drop set' : `set ${number(cur.value.item, group)}`
 })
 
+const weightBox = ref<InstanceType<typeof Stepper>>()
+const needsWeight = computed(() => cur.value?.entry.weight === 0 && ex.value?.equipment !== 'bodyweight' && ex.value?.equipment !== 'band')
 let loggedAt = 0
 function log(both = false) {
   // The next set takes this button's place at once, so a double tap would log that too.
   if (Date.now() - loggedAt < 500) return
   const c = cur.value
   if (!c || !w.value || c.entry.doneAt !== null) return
+  // Some phones keep the keyboard open on a tap, and a number only counts once its field is left.
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
+  if (needsWeight.value) {
+    toast('Enter a weight first.')
+    return weightBox.value?.focus()
+  }
   loggedAt = Date.now()
   const { item: i, group, entry } = c
   const from = cursor.value
@@ -358,6 +366,7 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
           />
           <Stepper
             v-else
+            ref="weightBox"
             v-model="weight"
             :label="unit"
             name="Weight"
@@ -369,6 +378,7 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
             label="reps"
             name="Reps"
             whole
+            :min="1"
             :max="200"
           />
         </div>

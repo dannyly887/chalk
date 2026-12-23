@@ -122,6 +122,7 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
         label="reps"
         name="Reps"
         whole
+        :min="1"
         :max="200"
       />
     </div>
