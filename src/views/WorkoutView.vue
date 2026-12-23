@@ -1,17 +1,16 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { discardActive, exercise, exerciseName, finishActive, gym, gymHas, lifter, loadsFor, save, setUnit, spec, state, toast, unit } from '../store'
+import { discardActive, exercise, exerciseName, gym, gymHas, lifter, loadsFor, save, setUnit, spec, state, toast, unit } from '../store'
 import { vBottomBar } from '../bottomBar'
 import { startRest, stopRest } from '../rest'
-import { ago, groupText, load, plural, repRange, setNote } from '../lib/format'
-import { fmt } from '../lib/units'
+import { ago, groupText, load, repRange } from '../lib/format'
 import {
   addSet, applySuggestion, buildGroups, buildItem, find, hasDone, isDone, isWork, itemDone, lastSession, newTarget, nextUp, setBadge,
   setLoad, setSides, suggest, swapItem, swapRoutine, type Cursor,
 } from '../lib/session'
 import { reform, rigFor, toPlain, toStack } from '../lib/stack'
-import { entriesOf, newRecord, summary } from '../lib/stats'
+import { entriesOf, newRecord } from '../lib/stats'
 import type { Load, SetEntry, SetGroup, SetKind, Side, StackSetup, WorkoutItem } from '../types'
 import ExercisePicker from '../components/ExercisePicker.vue'
 import Icon from '../components/Icon.vue'
@@ -20,6 +19,12 @@ import SetEditor from '../components/SetEditor.vue'
 import Sheet from '../components/Sheet.vue'
 import Stepper from '../components/Stepper.vue'
 import SwapSheet from '../components/SwapSheet.vue'
+import ExerciseListSheet from '../components/workout/ExerciseListSheet.vue'
+import FinishSheet from '../components/workout/FinishSheet.vue'
+import NoteSheet from '../components/workout/NoteSheet.vue'
+import RoutineSheet from '../components/workout/RoutineSheet.vue'
+import SetKindSheet from '../components/workout/SetKindSheet.vue'
+import SetList from '../components/workout/SetList.vue'
 import WorkoutClock from '../components/WorkoutClock.vue'
 
 const router = useRouter()
@@ -48,7 +53,6 @@ const uni = computed(() => {
   const todo = item.value?.groups.find((g) => !hasDone(g))
   return todo ? todo.entries.length === 2 : !!ex.value?.unilateral
 })
-const totals = computed(() => (w.value ? summary(w.value, unit.value, lifter) : { sets: 0, volume: 0 }))
 const nDone = computed(() => w.value?.items.filter(itemDone).length ?? 0)
 
 const key = (gs: SetGroup[]) => JSON.stringify(gs.filter(isWork).map((g) => g.entries.map((e) => [e.weight, e.reps, e.stack?.plates])))
@@ -130,12 +134,6 @@ function extra(kind: 'work' | 'warmup') {
   jump(item.value)
 }
 const kindGroup = computed(() => item.value?.groups.find((g) => g.id === kindOf.value))
-const KINDS: { kind: SetKind; label: string; hint: string }[] = [
-  { kind: 'work', label: 'Working set', hint: 'Counts toward records, volume and weekly sets' },
-  { kind: 'warmup', label: 'Warm-up', hint: 'Kept out of records and totals' },
-  { kind: 'drop', label: 'Drop set', hint: 'No rest before it. Counts toward volume only' },
-  { kind: 'failure', label: 'To failure', hint: 'A working set with nothing left in reserve' },
-]
 function setKind(kind: SetKind) {
   if (kindGroup.value) {
     kindGroup.value.kind = kind
@@ -220,26 +218,6 @@ function removeItem() {
   toast(`Removed ${exerciseName(i.exerciseId)}.`, 'Undo', () => { w.value?.items.splice(at, 0, i); cursor.value = from })
 }
 
-const note = ref('')
-function openNote() { note.value = ex.value?.note ?? ''; panel.value = 'note' }
-function saveNote() {
-  const text = note.value.trim()
-  if (ex.value && text !== ex.value.note) void save('exercises', { ...ex.value, note: text })
-  panel.value = null
-}
-
-const saving = ref(false)
-const saveFailed = ref(false)
-async function finish() {
-  saving.value = true
-  const done = await finishActive()
-  saving.value = false
-  saveFailed.value = !done
-  if (!done) return
-  stopRest()
-  await router.replace(`/history/${done.id}`)
-  toast('Workout saved.')
-}
 async function discard() {
   await router.replace('/')
   stopRest()
@@ -261,9 +239,6 @@ function setMode(setup: StackSetup | null) {
   keepSetup(setup)
 }
 
-// Keep the set being logged in view above the dock.
-const list = ref<HTMLElement>()
-watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySelector('.now')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })), { flush: 'post' })
 </script>
 <template>
   <template v-if="w">
@@ -281,35 +256,18 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
           <p class="muted">{{ item.target.sets }} × {{ repRange(item.target) }}<template v-if="item.target.weight"> at {{ load(item.target, unit, ex) }} {{ unit }}</template><template v-if="item.target.rir !== null">, {{ item.target.rir }} in reserve</template></p>
           <p v-if="last">Last, {{ ago(last.workout.startedAt) }}: <span class="num">{{ last.item.groups.filter((g) => g.kind !== 'warmup').map((g) => groupText(g, unit, ex)).join(', ') }}</span></p>
           <p v-else class="muted">First time. Set the weight once and it fills in next session.</p>
-          <button v-if="ex?.note" class="note" @click="openNote"><Icon name="note" /><span>{{ ex.note }}</span></button>
+          <button v-if="ex?.note" class="note" @click="panel = 'note'"><Icon name="note" /><span>{{ ex.note }}</span></button>
           <p v-if="!gymHas(ex)" class="flag"><span>{{ gym?.name }} has no {{ ex?.equipment }}.</span><button @click="panel = 'swap'">Swap it</button></p>
           <p v-if="suggestion" class="flag tip"><span>{{ suggestion.text }}</span><button v-if="suggestion.kind !== 'repeat'" @click="applySuggestion(item, suggestion, loads, spec)">Use</button></p>
         </section>
 
-        <ol ref="list" class="sets" aria-label="Sets">
-          <li v-for="g in item.groups" :key="g.id" :class="{ now: cur?.group.id === g.id, done: isDone(g) }">
-            <button
-              class="badge"
-              :class="g.kind"
-              :aria-label="`Set ${setBadge(item, g)}: change type or remove`"
-              @click="kindOf = g.id; panel = 'kind'"
-            >
-              {{ setBadge(item, g) }}
-            </button>
-            <button
-              v-for="e in g.entries"
-              :key="e.side"
-              class="cell"
-              :class="[e.side, { sel: cur?.entry === e, ok: e.doneAt !== null }]"
-              :aria-pressed="cur?.entry === e"
-              @click="select(item, g, e.side)"
-            >
-              <i v-if="e.side !== 'both'">{{ e.side === 'left' ? 'L' : 'R' }}</i>
-              <span class="what"><span class="num">{{ load(e, unit, ex) }} × {{ e.reps }}</span><small v-if="setNote(e)">{{ setNote(e) }}</small></span>
-              <Icon v-if="e.doneAt !== null" name="check" />
-            </button>
-          </li>
-        </ol>
+        <SetList
+          :item="item"
+          :exercise="ex"
+          :current="cur?.entry ?? null"
+          @select="(g, e) => select(item!, g, e.side)"
+          @change="kindOf = $event.id; panel = 'kind'"
+        />
         <div class="extras">
           <button class="btn line" @click="extra('warmup')"><Icon name="plus" />Warm-up</button>
           <button class="btn line" @click="extra('work')"><Icon name="plus" />Set</button>
@@ -377,21 +335,14 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
       @pick="add"
     />
 
-    <Sheet v-if="panel === 'list'" title="Exercises" @close="panel = null">
-      <div class="rows">
-        <button
-          v-for="i in w.items"
-          :key="i.id"
-          :aria-current="i === item || undefined"
-          @click="jump(i)"
-        >
-          <span class="grow"><span :class="{ here: i === item }">{{ exerciseName(i.exerciseId) }}</span><span class="muted small">{{ i.groups.filter((g) => isWork(g) && isDone(g)).length }} of {{ plural(i.groups.filter(isWork).length, 'set') }}<template v-if="i.swappedFrom">, instead of {{ exerciseName(i.swappedFrom) }}</template></span></span>
-          <Icon v-if="itemDone(i)" name="check" class="tick" />
-        </button>
-      </div>
-      <button class="btn line" @click="panel = 'add'"><Icon name="plus" />Add exercise</button>
-    </Sheet>
-
+    <ExerciseListSheet
+      v-if="panel === 'list'"
+      :items="w.items"
+      :current="item"
+      @close="panel = null"
+      @jump="jump"
+      @add="panel = 'add'"
+    />
     <Sheet v-if="panel === 'more'" title="More" @close="panel = null">
       <Stepper
         v-if="item"
@@ -403,7 +354,7 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
         :max="900"
       />
       <div class="rows">
-        <button v-if="item" @click="openNote"><Icon name="note" /><span class="grow">{{ ex?.note ? 'Edit' : 'Add' }} exercise note</span></button>
+        <button v-if="item" @click="panel = 'note'"><Icon name="note" /><span class="grow">{{ ex?.note ? 'Edit' : 'Add' }} exercise note</span></button>
         <button v-if="state.routines.length" @click="panel = 'routine'"><Icon name="swap" /><span class="grow">Switch to another routine</span></button>
         <button @click="setUnit(unit === 'lb' ? 'kg' : 'lb'); panel = null"><Icon name="barbell" /><span class="grow">Show weights in {{ unit === 'lb' ? 'kg' : 'lb' }}</span></button>
         <button v-if="item" @click="removeItem"><Icon name="trash" /><span class="grow">Remove {{ exerciseName(item.exerciseId) }}</span></button>
@@ -411,54 +362,29 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
       </div>
     </Sheet>
 
-    <Sheet v-if="panel === 'routine'" title="Switch to another routine" @close="panel = null">
-      <p class="muted">Sets you have logged stay in this workout.</p>
-      <div class="rows">
-        <button v-for="r in state.routines.filter((x) => x.id !== w!.routineId && x.items.length)" :key="r.id" @click="changeRoutine(r.id)">
-          <span class="grow"><span>{{ r.name }}</span><span class="muted small">{{ plural(r.items.length, 'exercise') }}</span></span>
-        </button>
-      </div>
-    </Sheet>
-
-    <Sheet v-if="panel === 'kind' && kindGroup && item" :title="`Set ${setBadge(item, kindGroup)}`" @close="panel = null">
-      <div class="rows">
-        <button
-          v-for="k in KINDS"
-          :key="k.kind"
-          :aria-pressed="kindGroup.kind === k.kind"
-          @click="setKind(k.kind)"
-        >
-          <span class="grow"><span>{{ k.label }}</span><span class="muted small">{{ k.hint }}</span></span><Icon v-if="kindGroup.kind === k.kind" name="check" />
-        </button>
-      </div>
-      <button class="btn line danger" @click="dropSet"><Icon name="trash" />Remove set</button>
-    </Sheet>
-
-    <Sheet v-if="panel === 'note'" title="Exercise note" @close="saveNote">
-      <label class="field">Shown every time you do {{ exerciseName(item!.exerciseId) }}<textarea
-        v-model="note"
-        rows="4"
-        maxlength="500"
-        placeholder="Seat height, grip, cues"
-      /></label>
-      <button class="btn main" @click="saveNote">Save note</button>
-    </Sheet>
-
-    <Sheet v-if="panel === 'finish'" :title="totals.sets ? 'Finish workout?' : 'Nothing logged yet'" @close="panel = null">
-      <template v-if="totals.sets">
-        <p>{{ plural(totals.sets, 'set') }}, {{ fmt(totals.volume, 0) }} {{ unit }} lifted in total.<template v-if="!allDone"> Sets you didn’t log are left out.</template></p>
-        <label class="field">Workout note<textarea
-          v-model="w.note"
-          rows="2"
-          maxlength="1000"
-          placeholder="How it went"
-        /></label>
-        <p v-if="saveFailed" class="error" role="alert">Not saved. Your sets are still here. Free up some space on your phone, then try again.</p>
-        <button class="btn main" :disabled="saving" @click="finish">Save workout</button>
-      </template>
-      <p v-else>Log at least one working set to save this workout.</p>
-      <button class="btn line danger" @click="discard">Discard workout</button>
-    </Sheet>
+    <RoutineSheet
+      v-if="panel === 'routine'"
+      :current="w.routineId"
+      @close="panel = null"
+      @pick="changeRoutine"
+    />
+    <SetKindSheet
+      v-if="panel === 'kind' && kindGroup && item"
+      :title="`Set ${setBadge(item, kindGroup)}`"
+      :kind="kindGroup.kind"
+      @close="panel = null"
+      @pick="setKind"
+      @remove="dropSet"
+    />
+    <NoteSheet v-if="panel === 'note' && ex" :exercise="ex" @close="panel = null" />
+    <FinishSheet
+      v-if="panel === 'finish'"
+      :workout="w"
+      :all-done="allDone"
+      @close="panel = null"
+      @note="w.note = $event"
+      @discard="discard"
+    />
   </template>
 </template>
 <style scoped>
@@ -467,7 +393,6 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
 .bar-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-end { min-height: 48px; padding: 0 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .session { padding-bottom: 84px; }
-.now { scroll-margin: 60px 0 84px; }
 .head { display: grid; gap: 4px; }
 .title { font-size: 34px; position: sticky; top: calc(-4px - env(safe-area-inset-top, 0px)); padding-top: calc(4px + env(safe-area-inset-top, 0px)); background: var(--bg); z-index: 1; }
 .note { display: flex; gap: 8px; text-align: left; min-height: 44px; align-items: center; color: var(--muted); }
@@ -476,20 +401,6 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
 .flag span { flex: 1; padding: 6px 0; }
 .flag button { min-height: 48px; padding: 0 16px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .flag.tip { box-shadow: inset 4px 0 0 var(--act); }
-.sets { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
-.sets li { display: flex; gap: 6px; }
-.badge { width: 46px; flex: none; border-radius: 10px; font: 700 22px/1 var(--cond); background: var(--sunk); color: var(--muted); }
-.now .badge { background: var(--ink); color: var(--bg); }
-.cell { flex: 1; min-width: 0; min-height: 50px; border-radius: 10px; background: var(--surface); display: flex; align-items: center; gap: 6px; padding: 0 10px; font: 600 22px/1 var(--cond); box-shadow: inset 0 0 0 2px transparent; }
-.what { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap; }
-.left .what, .right .what { flex-direction: column; align-items: flex-start; gap: 3px; }
-.left, .right { padding: 0 7px; }
-.cell small { font: 500 13px/1 Barlow, sans-serif; color: var(--muted); }
-.cell i { font-style: normal; border-radius: 6px; padding: 4px 6px; color: #fff; font-size: 16px; }
-.left i { background: var(--left); } .right i { background: #b9440f; }
-.cell:not(.ok) { color: var(--muted); }
-.cell.sel { box-shadow: inset 0 0 0 3px var(--act); color: var(--ink); }
-.cell .icon { color: var(--done); width: 20px; height: 20px; }
 .extras { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .extras .btn { min-height: 48px; }
 .dock {
@@ -502,9 +413,6 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
 .acts { display: grid; grid-template-columns: repeat(4, 1fr); }
 .acts button { min-height: 54px; display: grid; justify-items: center; align-content: center; gap: 1px; font-size: 13px; font-weight: 500; color: var(--dock-muted); }
 .acts button[aria-pressed='true'] { color: var(--act); }
-.here { font-weight: 600; }
-.tick { color: var(--done); }
-@media (max-width: 350px) { .cell.left, .cell.right { font-size: 19px; gap: 4px; padding: 0 5px; } .cell i { padding: 4px; } }
 @media (max-height: 640px) {
   .title { font-size: 26px; }
   .dock { gap: 6px; padding-top: 8px; }
