@@ -3,8 +3,8 @@ import { computed, ref } from 'vue'
 import { exercise, exerciseName, lastDone, lifter, searchExercises, state, unit } from '../store'
 import { ago, cap, dayTime, load, shortDate } from '../lib/format'
 import { showWeight } from '../lib/units'
-import { recentRecords, shiftWeek, weeklySets, weekStart } from '../lib/stats'
-import { MUSCLES } from '../types'
+import { plannedSets, recentRecords, shiftWeek, stuckLifts, weeklySets, weekStart } from '../lib/stats'
+import { MUSCLES, type Muscle } from '../types'
 import ExerciseForm from '../components/ExerciseForm.vue'
 import Icon from '../components/Icon.vue'
 import Sheet from '../components/Sheet.vue'
@@ -13,7 +13,13 @@ const week = ref(weekStart(Date.now()))
 const thisWeek = computed(() => week.value === weekStart(Date.now()))
 const sets = computed(() => weeklySets(week.value, state.workouts, state.exercises))
 const before = computed(() => weeklySets(shiftWeek(week.value, -1), state.workouts, state.exercises))
-const most = computed(() => Math.max(10, ...sets.value.values()))
+/** Only this week has a target: earlier weeks may have followed other routines. */
+const plan = computed(() =>
+  (thisWeek.value ? plannedSets(week.value, state.routines, state.workouts, state.exercises) : new Map<Muscle, number>()))
+const muscles = computed(() => MUSCLES.filter((m) => sets.value.has(m) || before.value.has(m) || plan.value.has(m)))
+const most = computed(() => Math.max(1, ...sets.value.values(), ...plan.value.values()))
+const share = (n = 0) => ({ width: `${(n / most.value) * 100}%` })
+const stuck = computed(() => stuckLifts(state.workouts, unit.value, lifter, shiftWeek(weekStart(Date.now()), -4)).slice(0, 5))
 const records = computed(() => recentRecords(state.workouts, unit.value, lifter, 5))
 
 const q = ref('')
@@ -27,7 +33,8 @@ const body = computed(() => state.bodyweights.at(-1))
 <template>
   <main class="page">
     <header class="top"><h1>Progress</h1></header>
-    <template v-if="state.workouts.length">
+    <p v-if="!state.workouts.length" class="muted">Log your first workout to see records, stuck lifts and weekly sets here.</p>
+    <template v-else>
       <h2>Recent records</h2>
       <div v-if="records.length" class="rows">
         <RouterLink v-for="r in records" :key="r.exerciseId" :to="`/exercise/${r.exerciseId}`">
@@ -39,38 +46,58 @@ const body = computed(() => state.bodyweights.at(-1))
         </RouterLink>
       </div>
       <p v-else class="muted">Beat an earlier session and it shows up here.</p>
-    </template>
 
-    <div class="weeks">
-      <h2 class="grow">Sets per muscle</h2>
-      <button class="iconbtn" aria-label="Previous week" @click="week = shiftWeek(week, -1)"><Icon name="back" /></button>
-      <button
-        class="iconbtn"
-        aria-label="Next week"
-        :disabled="thisWeek"
-        @click="week = shiftWeek(week, 1)"
-      >
-        <Icon name="right" />
-      </button>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Main muscle</th>
-          <th colspan="2">{{ thisWeek ? 'This week' : shortDate(week) }}</th>
-          <th>{{ thisWeek ? 'Last week' : 'Week before' }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="m in MUSCLES" :key="m">
-          <th>{{ cap(m) }}</th>
-          <td class="track"><span class="bar" :style="{ width: `${((sets.get(m) ?? 0) / most) * 100}%` }" /></td>
-          <td class="num"><b>{{ sets.get(m) ?? 0 }}</b></td>
-          <td class="num muted">{{ before.get(m) ?? 0 }}</td>
-        </tr>
-      </tbody>
-    </table>
-    <p class="muted small">Left and right together are one set. Warm-ups and drop sets aren’t counted.</p>
+      <template v-if="stuck.length">
+        <h2>Stuck lifts</h2>
+        <div class="rows">
+          <RouterLink v-for="s in stuck" :key="s.exerciseId" :to="`/exercise/${s.exerciseId}`">
+            <span class="grow">
+              <span>{{ exerciseName(s.exerciseId) }}</span>
+              <span class="muted small">No new best in {{ s.sessions }} sessions</span>
+            </span>
+            <Icon name="right" class="muted" />
+          </RouterLink>
+        </div>
+      </template>
+
+      <div class="weeks">
+        <h2 class="grow">Sets per muscle</h2>
+        <button class="iconbtn" aria-label="Previous week" @click="week = shiftWeek(week, -1)"><Icon name="back" /></button>
+        <button
+          class="iconbtn"
+          aria-label="Next week"
+          :disabled="thisWeek"
+          @click="week = shiftWeek(week, 1)"
+        >
+          <Icon name="right" />
+        </button>
+      </div>
+      <p v-if="!muscles.length" class="muted">No sets logged in these two weeks.</p>
+      <table v-else>
+        <thead>
+          <tr>
+            <th>Main muscle</th>
+            <th colspan="2">{{ thisWeek ? 'This week' : shortDate(week) }}</th>
+            <th>{{ thisWeek ? 'Last week' : 'Week before' }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="m in muscles" :key="m">
+            <th>{{ cap(m) }}</th>
+            <td class="track">
+              <span class="goal" :style="share(plan.get(m))" /><span class="bar" :style="share(sets.get(m))" />
+            </td>
+            <td class="num">
+              <b>{{ sets.get(m) ?? 0 }}</b>{{ plan.has(m) ? ` of ${plan.get(m)}` : '' }}
+            </td>
+            <td class="num muted">{{ before.get(m) ?? 0 }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-if="muscles.length" class="muted small">
+        {{ thisWeek ? 'The target is one round of your routines. ' : '' }}Left and right together are one set. Warm-ups and drop sets aren’t counted.
+      </p>
+    </template>
 
     <h2>Body weight</h2>
     <div class="rows">
@@ -118,8 +145,9 @@ thead th { color: var(--muted); font-size: var(--t2); padding-bottom: var(--s1);
 thead th { white-space: nowrap; }
 thead th:last-child, td:last-child { text-align: right; }
 tbody tr { height: 30px; }
-tbody th { width: 112px; }
-.track { width: 45%; }
-.bar { display: block; height: 14px; background: var(--both); }
-td.num { padding-left: var(--s2); }
+th { padding-right: var(--s3); }
+.track { width: 40%; position: relative; }
+.bar, .goal { position: absolute; left: 0; top: 8px; height: 14px; background: var(--both); }
+.goal { background: var(--press); }
+td.num { padding-left: var(--s2); white-space: nowrap; }
 </style>

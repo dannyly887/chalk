@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { dumbbells, newRecord, oneRepMax, recentRecords, recordMarks, recordsFor, seriesFor, shiftWeek, sinceLast, summary, weeklySets, weekStart, type Lifter } from '../src/lib/stats'
+import { dumbbells, newRecord, oneRepMax, plannedSets, recentRecords, recordMarks, recordsFor, seriesFor, shiftWeek, sinceLast, stuckLifts, summary, weeklySets, weekStart, type Lifter } from '../src/lib/stats'
 import { seedExercises } from '../src/lib/seed'
-import { DAY, entry, ex, group, item, workout } from './helpers'
+import { DAY, entry, ex, group, item, target, workout } from './helpers'
 
 const me: Lifter = { exercise: () => ex(), body: () => null }
 
@@ -147,5 +147,40 @@ describe('against last time', () => {
     expect(sinceLast(warm, last, 'lb')?.dir).toBe(0)
     expect(sinceLast(of(entry(45.4, 8, 'both', { unit: 'kg' }), entry(45.4, 7, 'both', { unit: 'kg' })), last, 'lb')?.dir).toBe(0)
     expect(sinceLast(of(entry(50, 8, 'left')), last, 'lb')).toBeNull()
+  })
+})
+
+describe('stuck lifts', () => {
+  const run = (tops: [number, number][], since = 0, lifter = me) =>
+    stuckLifts(tops.map(([w, r], i) => workout([item([group([entry(w, r)])])], (i + 1) * 1000)).reverse(), 'lb', lifter, since)
+  it('counts the sessions since the last new best', () => {
+    expect(run([[100, 8], [100, 8], [100, 7], [100, 8]])).toEqual([{ exerciseId: 'bench', sessions: 3 }])
+    expect(run([[100, 6], [100, 6], [100, 6], [100, 7]])).toEqual([])
+    expect(run([[100, 8], [100, 8], [100, 8]])).toEqual([])
+  })
+  it('leaves out lifts you have stopped doing', () => {
+    expect(run([[100, 8], [100, 8], [100, 8], [100, 8]], 5000)).toEqual([])
+  })
+  it('judges body weight by reps, and skips weighted pull-ups without a body weight', () => {
+    const pullUps: Lifter = { exercise: () => ex({ equipment: 'bodyweight', muscle: 'back' }), body: () => null }
+    expect(run([[0, 8], [0, 8], [0, 8], [0, 8]], 0, pullUps)[0].sessions).toBe(3)
+    expect(run([[10, 8], [20, 6], [30, 5], [40, 4]], 0, pullUps)).toEqual([])
+  })
+})
+
+describe('weekly target', () => {
+  const plan = (id: string, exerciseId: string, sets: number, alternateOf: string | null = null) => ({
+    id, name: id, position: 0, alternateOf, updatedAt: 1, deleted: false,
+    items: [{ id: `${id}-1`, exerciseId, restSec: 60, ...target({ sets }) }],
+  })
+  const all = [ex(), ex({ id: 'row', muscle: 'back' })]
+  const routines = [plan('A', 'bench', 2), plan('B', 'row', 4, 'A'), plan('C', 'bench', 3)]
+  const start = weekStart(Date.now())
+  const got = (ws: ReturnType<typeof workout>[]) => Object.fromEntries(plannedSets(start, routines, ws, all))
+  it('takes one of each A and B pair: the one due, or the one already done this week', () => {
+    expect(got([])).toEqual({ chest: 5 })
+    const didA = (at: number) => ({ ...workout([], at), routineId: 'A' })
+    expect(got([didA(start - DAY)])).toEqual({ back: 4, chest: 3 })
+    expect(got([didA(start + 1000)])).toEqual({ chest: 5 })
   })
 })

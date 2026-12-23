@@ -1,8 +1,8 @@
 import { plural } from './format'
 import { convert, fmt } from './units'
 import { dumbbellsFor } from './seed'
-import { isWork } from './session'
-import type { Exercise, Load, Muscle, SetEntry, SetGroup, Side, Unit, Workout, WorkoutItem } from '../types'
+import { due, isWork, slots } from './session'
+import type { Exercise, Load, Muscle, Routine, SetEntry, SetGroup, Side, Unit, Workout, WorkoutItem } from '../types'
 
 export const SIDES: Side[] = ['both', 'left', 'right']
 
@@ -149,6 +149,24 @@ export function recentRecords(workouts: Workout[], unit: Unit, lifter: Lifter, l
   }).sort((a, b) => b.record.at - a.record.at).slice(0, limit)
 }
 
+/** Lifts done since `since` with no new best in three sessions or more, longest first. */
+export function stuckLifts(workouts: Workout[], unit: Unit, lifter: Lifter, since: number): { exerciseId: string; sessions: number }[] {
+  const recent = workouts.filter((w) => w.startedAt >= since)
+  return [...new Set(recent.flatMap((w) => w.items.map((i) => i.exerciseId)))].flatMap((exerciseId) => {
+    const series = (m: Metric) => seriesFor(exerciseId, workouts, m, unit, lifter)
+    // Reps tell the story only when no weight is involved. Weighted pull-ups need a body weight to judge.
+    const lines = series('orm').length || series('weight').length ? series('orm') : series('reps')
+    const latest = Math.max(...lines.map((s) => s.points[s.points.length - 1].t))
+    const counts = lines.filter((s) => s.points[s.points.length - 1].t === latest).map(({ points }) => {
+      const best = Math.max(...points.map((p) => p.v))
+      return points.length - 1 - points.findIndex((p) => p.v > best - 1e-6)
+    })
+    // One side getting stronger is progress.
+    const sessions = Math.min(...counts)
+    return counts.length && sessions >= 3 ? [{ exerciseId, sessions }] : []
+  }).sort((a, b) => b.sessions - a.sessions)
+}
+
 export type Metric = 'orm' | 'weight' | 'reps' | 'volume'
 export interface Point { t: number; v: number }
 
@@ -189,6 +207,8 @@ export function shiftWeek(start: number, weeks: number): number {
   return d.getTime()
 }
 
+const add = (to: Map<Muscle, number>, m: Muscle | undefined, n: number) => { if (m && n) to.set(m, (to.get(m) ?? 0) + n) }
+
 /** Working sets per main muscle. A left and right pair is one set. */
 export function weeklySets(start: number, workouts: Workout[], exercises: Exercise[]): Map<Muscle, number> {
   const end = shiftWeek(start, 1)
@@ -199,9 +219,20 @@ export function weeklySets(start: number, workouts: Workout[], exercises: Exerci
     for (const i of w.items) {
       const m = muscle.get(i.exerciseId)
       const n = i.groups.filter((g) => isWork(g) && g.entries.some((e) => e.doneAt !== null)).length
-      if (m && n) out.set(m, (out.get(m) ?? 0) + n)
+      add(out, m, n)
     }
   }
+  return out
+}
+
+/** Sets per main muscle in one round of the routines. Of an A and a B, it takes the one done that week, or else the one due. */
+export function plannedSets(start: number, routines: Routine[], workouts: Workout[], exercises: Exercise[]): Map<Muscle, number> {
+  const end = shiftWeek(start, 1)
+  const muscle = new Map(exercises.map((e) => [e.id, e.muscle]))
+  const done = new Set(workouts.filter((w) => w.startedAt >= start && w.startedAt < end).map((w) => w.routineId))
+  const out = new Map<Muscle, number>()
+  for (const slot of slots(routines))
+    for (const i of (slot.find((r) => done.has(r.id)) ?? due(slot, workouts)).items) add(out, muscle.get(i.exerciseId), i.sets)
   return out
 }
 
