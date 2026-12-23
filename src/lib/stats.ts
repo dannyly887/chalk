@@ -1,9 +1,24 @@
 import { convert } from './units'
-import { volumeIn } from './format'
+import { dumbbellsFor } from './seed'
 import { isWork } from './session'
 import type { Exercise, Muscle, SetEntry, SetGroup, Side, Unit, Workout } from '../types'
 
 export const SIDES: Side[] = ['both', 'left', 'right']
+
+/** Who is lifting: what the sums need to know beyond the numbers in a set. */
+export interface Lifter {
+  exercise(id: string): Exercise | undefined
+}
+
+const LEGS: Muscle[] = ['quads', 'hamstrings', 'glutes', 'adductors', 'calves']
+/** Dumbbells moved by one entry. One arm at a time uses one; one leg at a time can still use both hands. */
+export function dumbbells(ex: Exercise | undefined, side: Side): 1 | 2 {
+  if (ex?.equipment !== 'dumbbell') return 1
+  return side !== 'both' && !LEGS.includes(ex.muscle) ? 1 : dumbbellsFor(ex)
+}
+
+const volumeOf = (e: SetEntry, unit: Unit, ex: Exercise | undefined): number =>
+  convert(e.weight, e.unit, unit) * dumbbells(ex, e.side) * e.reps
 
 /** Epley estimate. Past 12 reps it stops meaning much, so those sets are skipped. */
 export function oneRepMax(weight: number, reps: number): number {
@@ -28,9 +43,9 @@ export function entriesOf(exerciseId: string, workouts: Workout[], drops = false
 export interface PersonalRecord { label: string; value: number; set: SetEntry | null; at: number }
 export interface SideRecords { side: Side; records: PersonalRecord[] }
 
-export function recordsFor(exerciseId: string, workouts: Workout[], unit: Unit): SideRecords[] {
+export function recordsFor(exerciseId: string, workouts: Workout[], unit: Unit, lifter: Lifter): SideRecords[] {
   const all = entriesOf(exerciseId, workouts)
-  const volume = seriesFor(exerciseId, workouts, 'volume', unit)
+  const volume = seriesFor(exerciseId, workouts, 'volume', unit, lifter)
   return SIDES.flatMap((side) => {
     const list = all.filter((l) => l.entry.side === side)
     if (!list.length) return []
@@ -78,7 +93,8 @@ export type Metric = 'orm' | 'weight' | 'reps' | 'volume'
 export interface Point { t: number; v: number }
 
 /** One point per workout and side. */
-export function seriesFor(exerciseId: string, workouts: Workout[], metric: Metric, unit: Unit): { side: Side; points: Point[] }[] {
+export function seriesFor(exerciseId: string, workouts: Workout[], metric: Metric, unit: Unit, lifter: Lifter): { side: Side; points: Point[] }[] {
+  const ex = lifter.exercise(exerciseId)
   const all = entriesOf(exerciseId, workouts, metric === 'volume')
   return SIDES.flatMap((side) => {
     const byDay = new Map<Workout, number>()
@@ -86,7 +102,7 @@ export function seriesFor(exerciseId: string, workouts: Workout[], metric: Metri
       if (entry.side !== side) continue
       const w = convert(entry.weight, entry.unit, unit)
       const prev = byDay.get(workout) ?? 0
-      if (metric === 'volume') byDay.set(workout, prev + volumeIn(entry, unit))
+      if (metric === 'volume') byDay.set(workout, prev + volumeOf(entry, unit, ex))
       else byDay.set(workout, Math.max(prev, metric === 'orm' ? oneRepMax(w, entry.reps) : metric === 'weight' ? w : entry.reps))
     }
     const points = [...byDay].map(([w, v]) => ({ t: w.startedAt, v })).filter((p) => p.v > 0).sort((a, b) => a.t - b.t)
@@ -123,7 +139,7 @@ export function weeklySets(start: number, workouts: Workout[], exercises: Exerci
   return out
 }
 
-export function summary(w: Workout, unit: Unit): { sets: number; volume: number } {
+export function summary(w: Workout, unit: Unit, lifter: Lifter): { sets: number; volume: number } {
   let sets = 0
   let volume = 0
   for (const i of w.items)
@@ -131,7 +147,7 @@ export function summary(w: Workout, unit: Unit): { sets: number; volume: number 
       const done = g.entries.filter((e) => e.doneAt !== null)
       if (g.kind === 'warmup' || !done.length) continue
       if (isWork(g)) sets++
-      volume += done.reduce((s, e) => s + volumeIn(e, unit), 0)
+      volume += done.reduce((s, e) => s + volumeOf(e, unit, lifter.exercise(i.exerciseId)), 0)
     }
   return { sets, volume }
 }

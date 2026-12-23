@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { exercise, remove, state, unit } from '../store'
+import { exercise, lifter, remove, state, unit } from '../store'
 import { cap, groupText, load, plural, shortDate } from '../lib/format'
 import { fmt } from '../lib/units'
 import { recordsFor, seriesFor, type Metric } from '../lib/stats'
@@ -20,7 +20,7 @@ const METRICS: { value: Metric; label: string; long: string }[] = [
   { value: 'orm', label: 'Est. max', long: 'Estimated 1-rep max' }, { value: 'weight', label: 'Weight', long: 'Heaviest set' },
   { value: 'reps', label: 'Reps', long: 'Most reps in a set' }, { value: 'volume', label: 'Volume', long: 'Weight times reps, whole session' },
 ]
-const all = (m: Metric) => seriesFor(props.id, state.workouts, m, unit.value)
+const all = (m: Metric) => seriesFor(props.id, state.workouts, m, unit.value, lifter)
 const metric = ref<Metric>(all('orm').length ? 'orm' : all('weight').length ? 'weight' : 'reps')
 const range = ref(0)
 const RANGES = [{ value: 90, label: '3 months' }, { value: 365, label: '1 year' }, { value: 0, label: 'All' }]
@@ -28,7 +28,7 @@ const series = computed(() => {
   const from = range.value ? Date.now() - range.value * 86400000 : 0
   return all(metric.value).map((s) => ({ key: s.side, name: NAME[s.side], color: `var(--${s.side})`, points: s.points.filter((p) => p.t >= from) })).filter((s) => s.points.length)
 })
-const records = computed(() => recordsFor(props.id, state.workouts, unit.value))
+const records = computed(() => recordsFor(props.id, state.workouts, unit.value, lifter))
 const history = computed(() => state.workouts.flatMap((w) => {
   const groups = w.items.filter((i) => i.exerciseId === props.id).flatMap((i) => i.groups)
   return groups.length ? [{ w, groups }] : []

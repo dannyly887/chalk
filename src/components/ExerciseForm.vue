@@ -3,12 +3,13 @@
 const unfinished: { exercise?: Exercise } = {}
 </script>
 <script setup lang="ts">
-import { onBeforeUnmount, reactive } from 'vue'
+import { computed, onBeforeUnmount, reactive } from 'vue'
 import { EQUIPMENT, MUSCLES, type Exercise, type Muscle } from '../types'
 import { save, toast } from '../store'
 import { cap } from '../lib/format'
 import { uuid } from '../lib/ids'
-import { defaultStack } from '../lib/seed'
+import { defaultStack, dumbbellsFor } from '../lib/seed'
+import Segments from './Segments.vue'
 
 const props = defineProps<{ exercise?: Exercise; name?: string; muscle?: Muscle | null }>()
 const emit = defineEmits<{ saved: [Exercise] }>()
@@ -18,6 +19,7 @@ const draft = reactive<Exercise>(
     ? { ...(props.exercise ?? kept!) }
     : { id: uuid(), name: props.name ?? '', muscle: props.muscle ?? 'chest', equipment: 'dumbbell', unilateral: false, note: '', stack: null, updatedAt: 0, deleted: false },
 )
+const held = computed({ get: () => dumbbellsFor(draft), set: (n) => { draft.dumbbells = n } })
 let done = false
 async function submit() {
   draft.name = draft.name.trim()
@@ -50,6 +52,10 @@ onBeforeUnmount(() => {
     <div class="pair">
       <label class="field">Main muscle<select v-model="draft.muscle"><option v-for="m in MUSCLES" :key="m" :value="m">{{ cap(m) }}</option></select></label>
       <label class="field">Equipment<select v-model="draft.equipment"><option v-for="q in EQUIPMENT" :key="q" :value="q">{{ cap(q) }}</option></select></label>
+    </div>
+    <div v-if="draft.equipment === 'dumbbell'" class="field">
+      Dumbbells used
+      <Segments v-model="held" label="Dumbbells used" :options="[{ value: 1, label: 'One' }, { value: 2, label: 'One in each hand' }]" />
     </div>
     <div class="rows"><label><span class="grow">Log left and right separately</span><input v-model="draft.unilateral" type="checkbox" class="switch" /></label></div>
     <label class="field">Note<textarea

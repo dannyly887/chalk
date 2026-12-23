@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { discardActive, exercise, exerciseName, finishActive, gym, gymHas, loadsFor, save, setUnit, spec, state, toast, unit } from '../store'
+import { discardActive, exercise, exerciseName, finishActive, gym, gymHas, lifter, loadsFor, save, setUnit, spec, state, toast, unit } from '../store'
 import { vBottomBar } from '../bottomBar'
 import { now, startRest, stopRest } from '../rest'
 import { ago, clock, groupText, load, plural, repRange } from '../lib/format'
@@ -11,7 +11,7 @@ import {
   setLoad, setSides, suggest, swapItem, swapRoutine, type Cursor,
 } from '../lib/session'
 import { rigFor, stackLoad, toPlain, toStack, usesStack } from '../lib/stack'
-import { entriesOf, newRecord, summary } from '../lib/stats'
+import { dumbbells, entriesOf, newRecord, summary } from '../lib/stats'
 import type { Load, SetEntry, SetGroup, SetKind, Side, StackUse, WorkoutItem } from '../types'
 import ExercisePicker from '../components/ExercisePicker.vue'
 import Icon from '../components/Icon.vue'
@@ -47,7 +47,7 @@ const uni = computed(() => {
   const todo = item.value?.groups.find((g) => !hasDone(g))
   return todo ? todo.entries.length === 2 : !!ex.value?.unilateral
 })
-const totals = computed(() => (w.value ? summary(w.value, unit.value) : { sets: 0, volume: 0 }))
+const totals = computed(() => (w.value ? summary(w.value, unit.value, lifter) : { sets: 0, volume: 0 }))
 const itemDone = (i: WorkoutItem) => i.groups.length > 0 && i.groups.every(isDone)
 const nDone = computed(() => w.value?.items.filter(itemDone).length ?? 0)
 
@@ -366,7 +366,7 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
             v-else
             ref="weightBox"
             v-model="weight"
-            :label="unit"
+            :label="dumbbells(ex, cur.entry.side) === 2 ? `${unit} each` : unit"
             name="Weight"
             :loads="loads"
             :show="weight === 0 && ex?.equipment === 'bodyweight' ? 'BW' : undefined"

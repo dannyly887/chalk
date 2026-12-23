@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { exerciseName, state, unit } from '../store'
+import { exerciseName, lifter, state, unit } from '../store'
 import { duration, plural } from '../lib/format'
 import { fmt } from '../lib/units'
 import { summary } from '../lib/stats'
@@ -28,7 +28,7 @@ const weekday = (t: number) => new Date(t).toLocaleDateString('en-US', { weekday
           <span class="date"><b>{{ day(w.startedAt) }}</b>{{ weekday(w.startedAt) }}</span>
           <span class="grow">
             <span class="name">{{ w.name }}</span>
-            <span class="small">{{ plural(summary(w, unit).sets, 'set') }}, {{ fmt(summary(w, unit).volume, 0) }} {{ unit }}, {{ duration((w.finishedAt ?? w.startedAt) - w.startedAt) }}</span>
+            <span class="small">{{ plural(summary(w, unit, lifter).sets, 'set') }}, {{ fmt(summary(w, unit, lifter).volume, 0) }} {{ unit }}, {{ duration((w.finishedAt ?? w.startedAt) - w.startedAt) }}</span>
             <span class="muted small clip">{{ w.items.map((i) => exerciseName(i.exerciseId)).join(', ') }}</span>
           </span>
         </RouterLink>

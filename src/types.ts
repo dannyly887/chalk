@@ -55,6 +55,8 @@ export interface Exercise extends Row {
   unilateral: boolean
   /** Shown every time the exercise comes up: seat height, grip, cues. */
   note: string
+  /** Dumbbells used at once. Missing on exercises saved before this was asked. */
+  dumbbells?: 1 | 2
   /** How it was last set up on a stack. null means the weight is typed in directly. */
   stack: StackSetup | null
 }

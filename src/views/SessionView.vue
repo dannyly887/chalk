@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { exercise, exerciseName, loadsFor, remove, save, state, toast, unit } from '../store'
+import { exercise, exerciseName, lifter, loadsFor, remove, save, state, toast, unit } from '../store'
 import { duration, load, longDate, plural } from '../lib/format'
 import { fmt } from '../lib/units'
 import { stackLoad, toPlain, toStack, usesStack } from '../lib/stack'
-import { summary } from '../lib/stats'
+import { dumbbells, summary } from '../lib/stats'
 import type { Load, SetEntry, SetGroup, StackUse, Workout, WorkoutItem } from '../types'
 import Icon from '../components/Icon.vue'
 import PinControls from '../components/PinControls.vue'
@@ -16,7 +16,7 @@ import Stepper from '../components/Stepper.vue'
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 const w = computed(() => state.workouts.find((x) => x.id === props.id))
-const total = computed(() => (w.value ? summary(w.value, unit.value) : { sets: 0, volume: 0 }))
+const total = computed(() => (w.value ? summary(w.value, unit.value, lifter) : { sets: 0, volume: 0 }))
 const at = computed(() => state.gyms.find((g) => g.id === w.value?.gymId))
 
 const editing = ref<{ item: WorkoutItem; group: SetGroup; entry: SetEntry } | null>(null)
@@ -115,7 +115,7 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
       <Stepper
         v-else
         v-model="weight"
-        :label="unit"
+        :label="dumbbells(ex, draft.side) === 2 ? `${unit} each` : unit"
         name="Weight"
         :loads="loadsFor(ex, at)"
       />

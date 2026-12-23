@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { newRecord, oneRepMax, recordsFor, seriesFor, shiftWeek, summary, weeklySets, weekStart } from '../src/lib/stats'
+import { dumbbells, newRecord, oneRepMax, recordsFor, seriesFor, shiftWeek, summary, weeklySets, weekStart, type Lifter } from '../src/lib/stats'
+import { seedExercises } from '../src/lib/seed'
 import { DAY, entry, ex, group, item, workout } from './helpers'
+
+const me: Lifter = { exercise: () => ex() }
 
 describe('records', () => {
   const ws = [
@@ -8,7 +11,7 @@ describe('records', () => {
     workout([item([group([entry(100, 8)])])], 1000),
   ]
   it('finds each record and ignores warm-ups', () => {
-    const [{ side, records }] = recordsFor('bench', ws, 'lb')
+    const [{ side, records }] = recordsFor('bench', ws, 'lb', me)
     expect(side).toBe('both')
     expect(Object.fromEntries(records.map((r) => [r.label, Math.round(r.value)]))).toEqual({
       Heaviest: 110, 'Est. 1-rep max': 133, 'Most reps': 10, 'Session volume': 1330,
@@ -16,17 +19,17 @@ describe('records', () => {
   })
   it('leaves drop sets out of records and charts, but counts their volume', () => {
     const ws = [workout([item([group([entry(100, 8)]), group([entry(50, 20)], 'drop')])])]
-    const values = Object.fromEntries(recordsFor('bench', ws, 'lb')[0].records.map((r) => [r.label, r.value]))
+    const values = Object.fromEntries(recordsFor('bench', ws, 'lb', me)[0].records.map((r) => [r.label, r.value]))
     expect(values['Most reps']).toBe(8)
     expect(values['Session volume']).toBe(1800)
-    expect(seriesFor('bench', ws, 'reps', 'lb')[0].points[0].v).toBe(8)
+    expect(seriesFor('bench', ws, 'reps', 'lb', me)[0].points[0].v).toBe(8)
   })
   it('keeps left and right records separate', () => {
-    const r = recordsFor('bench', [workout([item([group([entry(30, 10, 'left'), entry(35, 8, 'right')])])])], 'lb')
+    const r = recordsFor('bench', [workout([item([group([entry(30, 10, 'left'), entry(35, 8, 'right')])])])], 'lb', me)
     expect(r.map((x) => [x.side, x.records[0].value])).toEqual([['left', 30], ['right', 35]])
   })
   it('compares across units', () => {
-    const r = recordsFor('bench', [workout([item([group([entry(100, 1)]), group([entry(50, 1, 'both', { unit: 'kg' })])])])], 'lb')
+    const r = recordsFor('bench', [workout([item([group([entry(100, 1)]), group([entry(50, 1, 'both', { unit: 'kg' })])])])], 'lb', me)
     expect(r[0].records[0].value).toBeCloseTo(110.23, 1)
   })
   it('estimates one-rep max only up to 12 reps', () => {
@@ -47,7 +50,7 @@ describe('records', () => {
 describe('charts and totals', () => {
   it('gives one point per workout, oldest first', () => {
     const ws = [workout([item([group([entry(100, 5)]), group([entry(105, 3)])])], 2000), workout([item([group([entry(95, 5)])])], 1000)]
-    expect(seriesFor('bench', ws, 'weight', 'lb')).toEqual([{ side: 'both', points: [{ t: 1000, v: 95 }, { t: 2000, v: 105 }] }])
+    expect(seriesFor('bench', ws, 'weight', 'lb', me)).toEqual([{ side: 'both', points: [{ t: 1000, v: 95 }, { t: 2000, v: 105 }] }])
   })
   it('counts a left/right pair as one set and skips warm-ups and drops', () => {
     const start = weekStart(Date.now())
@@ -56,11 +59,30 @@ describe('charts and totals', () => {
     ])], start + 1000)
     expect(weeklySets(start, [w], [ex()]).get('chest')).toBe(1)
     expect(weeklySets(shiftWeek(start, -1), [w], [ex()]).size).toBe(0)
-    expect(summary(w, 'lb')).toEqual({ sets: 1, volume: 800 })
+    expect(summary(w, 'lb', me)).toEqual({ sets: 1, volume: 800 })
   })
   it('starts weeks on Monday', () => {
     const sunday = new Date(2026, 11, 20, 23, 0).getTime()
     expect(new Date(weekStart(sunday)).getDate()).toBe(14)
     expect(new Date(weekStart(sunday + DAY)).getDate()).toBe(21)
+  })
+})
+
+describe('dumbbells', () => {
+  const curl = ex({ equipment: 'dumbbell', muscle: 'biceps' })
+  const volume = (e: ReturnType<typeof ex>, sets: ReturnType<typeof entry>[]) =>
+    summary(workout([item([group(sets)])]), 'lb', { exercise: () => e }).volume
+  it('gives the same volume whether both arms are logged together or apart', () => {
+    expect(volume(curl, [entry(20, 10)])).toBe(400)
+    expect(volume(curl, [entry(20, 10, 'left'), entry(20, 10, 'right')])).toBe(400)
+  })
+  it('counts one dumbbell when that is all you hold', () => {
+    expect(volume({ ...curl, dumbbells: 1 }, [entry(40, 10)])).toBe(400)
+    const goblet = seedExercises().find((e) => e.name === 'Dumbbell Goblet Squat')!
+    expect(volume(goblet, [entry(50, 10)])).toBe(500)
+  })
+  it('counts both dumbbells on each leg of a split squat', () => {
+    expect(dumbbells(ex({ equipment: 'dumbbell', muscle: 'quads' }), 'left')).toBe(2)
+    expect(dumbbells(ex({ equipment: 'cable', muscle: 'quads' }), 'left')).toBe(1)
   })
 })

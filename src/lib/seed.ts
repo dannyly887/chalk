@@ -77,6 +77,11 @@ const BOTH = ['Cable Fly', 'Cable Reverse Fly', 'Kneeling Cable Lat Pulldown']
 export const defaultStack = (name: string, equipment: Equipment): StackSetup | null =>
   equipment === 'smith' ? { ratio: 2, handles: 2 } : equipment === 'cable' ? { ratio: 2, handles: BOTH.includes(name) ? 2 : 1 } : null
 
+const ONE_DUMBBELL = new Set([
+  'Overhead Dumbbell Extension', 'Dumbbell Goblet Squat', 'Single-Leg Dumbbell RDL', 'Single-Leg Dumbbell Calf Raise', 'Decline Dumbbell Sit-Up',
+].map(exerciseId))
+export const dumbbellsFor = (e: Exercise): 1 | 2 => e.dumbbells ?? (ONE_DUMBBELL.has(e.id) ? 1 : 2)
+
 export const seedExercises = (): Exercise[] =>
   LIST.map(([name, muscle, equipment, unilateral = false, note = '']) => ({ id: exerciseId(name), name, muscle, equipment, unilateral, note, stack: defaultStack(name, equipment), ...base }))
 

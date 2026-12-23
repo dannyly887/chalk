@@ -1,4 +1,4 @@
-import { convert, fmt, showWeight } from './units'
+import { fmt, showWeight } from './units'
 import type { Exercise, SetEntry, SetGroup, Target, Unit } from '../types'
 
 export const clock = (sec: number): string => {
@@ -47,5 +47,3 @@ export function groupText(g: SetGroup, unit: Unit, ex?: Exercise): string {
   if (g.entries.length === 1 && g.entries[0].side === 'both') return one(g.entries[0])
   return g.entries.map((e) => `${e.side === 'left' ? 'L' : 'R'} ${one(e)}`).join(' / ')
 }
-
-export const volumeIn = (e: SetEntry, unit: Unit): number => convert(e.weight, e.unit, unit) * e.reps

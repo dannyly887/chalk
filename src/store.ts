@@ -5,6 +5,7 @@ import { makeBackup } from './lib/backup'
 import { dayKey } from './lib/format'
 import { namedUuid } from './lib/ids'
 import { convertLoad, loader } from './lib/units'
+import type { Lifter } from './lib/stats'
 import { lastActivity, logged, nextInRotation } from './lib/session'
 
 export interface Toast { text: string; action?: string; run?: () => void; id: number }
@@ -35,6 +36,8 @@ export const exerciseName = (id: string): string => exercise(id)?.name ?? 'Unkno
 export const gym = computed(() => state.gyms.find((g) => g.id === state.settings.gymId) ?? state.gyms[0] ?? null)
 export const gymHas = (e: Exercise | undefined, g: Gym | null | undefined = gym.value): boolean =>
   !e || !g || e.equipment === 'bodyweight' || g.equipment.includes(e.equipment)
+
+export const lifter: Lifter = { exercise }
 
 /** How weight goes up and down for an exercise at the current gym. */
 export const loadsFor = (e: Exercise | undefined, g: Gym | null | undefined = gym.value) =>

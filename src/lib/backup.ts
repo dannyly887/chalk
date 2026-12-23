@@ -23,6 +23,7 @@ const positive: Check = (v, at) => { num(v, at); if (v === 0) fail(at, 'more tha
 const whole: Check = (v, at) => { num(v, at); if (!Number.isInteger(v)) fail(at, 'a whole number') }
 const count: Check = (v, at) => { whole(v, at); if ((v as number) < 1 || (v as number) > 100) fail(at, 'a whole number from 1 to 100') }
 const orNull = (c: Check): Check => (v, at) => { if (v !== null) c(v, at) }
+const optional = (c: Check): Check => (v, at) => { if (v !== undefined) c(v, at) }
 const oneOf = (list: readonly unknown[]): Check => (v, at) => { if (!list.includes(v)) fail(at, `one of ${list.join(', ')}`) }
 const listOf = (c: Check): Check => (v, at) => {
   if (!Array.isArray(v)) return fail(at, 'a list')
@@ -51,7 +52,7 @@ const entries: Check = (v, at) => {
 }
 const row = { id, updatedAt: num, deleted: bool }
 const ROWS: Record<keyof Data, Check> = {
-  exercises: shape({ ...row, name: str, muscle: oneOf(MUSCLES), equipment: oneOf(EQUIPMENT), unilateral: bool, note: str, stack: orNull(setup) }),
+  exercises: shape({ ...row, name: str, muscle: oneOf(MUSCLES), equipment: oneOf(EQUIPMENT), unilateral: bool, note: str, stack: orNull(setup), dumbbells: optional(two) }),
   routines: shape({ ...row, name: str, position: num, alternateOf: orNull(id), items: listOf(shape({ id, exerciseId: id, restSec: whole, ...target })) }),
   workouts: shape({
     ...row, routineId: orNull(id), name: str, gymId: orNull(id), startedAt: num, finishedAt: num, note: str,
