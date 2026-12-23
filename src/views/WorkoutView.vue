@@ -91,6 +91,22 @@ const setName = computed(() => {
 const editor = ref<InstanceType<typeof SetEditor>>()
 const needsWeight = computed(() => cur.value?.entry.weight === 0 && ex.value?.equipment !== 'bodyweight' && ex.value?.equipment !== 'band')
 let loggedAt = 0
+/** The last tap on Log. Undo stays on offer until the next one. */
+const lastLog = ref<{ groupId: string; at: number; old: SetEntry[]; from: Cursor | null; text: string } | null>(null)
+/** The sets that tap filled in, or none if they have been changed or removed since. */
+const undoable = computed(() => {
+  const l = lastLog.value
+  const group = w.value?.items.flatMap((i) => i.groups).find((g) => g.id === l?.groupId)
+  return group?.entries.filter((e) => e.doneAt === l?.at) ?? []
+})
+function undoLog() {
+  const l = lastLog.value
+  if (!l) return
+  for (const e of undoable.value) Object.assign(e, l.old.find((o) => o.side === e.side))
+  cursor.value = l.from
+  lastLog.value = null
+  stopRest()
+}
 function log(both = false) {
   // The next set takes this button's place at once, so a double tap would log that too.
   if (Date.now() - loggedAt < 500) return
@@ -107,10 +123,10 @@ function log(both = false) {
   const from = cursor.value
   const before = entriesOf(i.exerciseId, [w.value, ...state.workouts]).map((l) => l.entry)
   const targets = both ? group.entries.filter((e) => e.doneAt === null) : [entry]
-  const undo = targets.map((e) => [e, { ...e }] as [SetEntry, SetEntry])
+  const old = targets.map((e) => ({ ...e }))
   for (const e of targets) {
     const { weight, unit: enteredIn, stack, reps, rir } = entry
-    Object.assign(e, { weight, unit: enteredIn, stack: stack && { ...stack }, reps, rir, doneAt: Date.now() })
+    Object.assign(e, { weight, unit: enteredIn, stack: stack && { ...stack }, reps, rir, doneAt: loggedAt })
     if (group.kind === 'failure') e.rir = 0
   }
   // Only an earlier session can be beaten. In the first one, everything would be a record.
@@ -128,11 +144,8 @@ function log(both = false) {
   const what = `${load(entry, unit.value, ex.value)} × ${entry.reps}`
   const next = cursor.value && find(w.value, cursor.value)?.item
   const upNext = next && next !== i ? ` Next: ${exerciseName(next.exerciseId)}.` : ''
-  toast(`${record ? `${record}: ${what}.` : `Logged ${what}.`}${upNext}`, 'Undo', () => {
-    for (const [e, old] of undo) Object.assign(e, old)
-    cursor.value = from
-    stopRest()
-  })
+  const text = `${record ? `${record}: ${what}.` : `Logged ${what}.`}${upNext}`
+  lastLog.value = { groupId: group.id, at: loggedAt, old, from, text }
 }
 function unlog() { if (cur.value) { cur.value.entry.doneAt = null; stopRest() } }
 
@@ -316,7 +329,14 @@ function setMode(setup: StackSetup | null) {
     </main>
 
     <section v-bottom-bar class="dock" aria-label="Log a set">
-      <RestBar v-if="state.rest" />
+      <p class="sr" role="status">{{ lastLog?.text }}</p>
+      <RestBar v-if="state.rest">
+        <button v-if="undoable.length" aria-label="Undo the last set" @click="undoLog">Undo</button>
+      </RestBar>
+      <div v-else-if="undoable.length" class="logged">
+        <span class="grow clip">{{ lastLog?.text }}</span>
+        <button class="link" aria-label="Undo the last set" @click="undoLog">Undo</button>
+      </div>
       <template v-if="cur">
         <SetEditor
           ref="editor"
@@ -451,6 +471,7 @@ function setMode(setup: StackSetup | null) {
   flex: none; background: var(--bg); border-top: 1px solid var(--muted); padding: var(--s2) var(--s4) var(--safe-b);
   display: grid; gap: var(--s2);
 }
+.logged { display: flex; align-items: center; min-height: var(--tap); padding-left: var(--s3); background: var(--raised); border-radius: var(--r); }
 .go { display: flex; gap: var(--s2); }
 .acts { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0 calc(-1 * var(--s2)); }
 .acts button {

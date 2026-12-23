@@ -21,7 +21,8 @@ const text = computed(() => {
     :aria-label="restDone ? 'Rest is over' : 'Rest time left'"
   >
     <div class="rest-fill" :style="{ transform: `scaleX(${part})` }" />
-    <span class="rest-text"><b>{{ text }}</b> {{ restDone ? 'Rest over' : 'Rest' }}</span>
+    <span class="rest-text"><b>{{ text }}</b> <span class="word">{{ restDone ? 'Rest over' : 'Rest' }}</span></span>
+    <slot />
     <template v-if="!restDone">
       <button aria-label="15 seconds less rest" @click="adjustRest(-15)">−15</button>
       <button aria-label="15 seconds more rest" @click="adjustRest(15)">+15</button>
@@ -40,8 +41,9 @@ const text = computed(() => {
 }
 .rest-text { flex: 1; padding-left: var(--s3); font-weight: 500; white-space: nowrap; }
 .rest-text b { font: 700 var(--t5)/1 var(--cond); font-variant-numeric: tabular-nums; margin-right: var(--s1); }
-.rest button { min-height: var(--tap); min-width: 56px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.rest button:focus-visible { outline-offset: -3px; }
+.rest :deep(button) { min-height: var(--tap); min-width: 52px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rest :deep(button:focus-visible) { outline-offset: -3px; }
 .rest.over { background: var(--act); color: var(--act-ink); }
+@media (max-width: 350px) { .rest:not(.over) .word { display: none; } }
 .rest-mini { font-variant-numeric: tabular-nums; }
 </style>
