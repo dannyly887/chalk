@@ -66,18 +66,54 @@ function key(ev: KeyboardEvent) {
         <i v-if="series.length > 1" :style="{ background: s.color }" /><template v-if="series.length > 1">{{ s.name }} </template><b>{{ s.point ? fmt(s.point.v, 1) : 'none' }}</b><template v-if="s.point"> {{ unit }}</template>
       </span>
     </figcaption>
-    <div ref="box" class="plot" tabindex="0" role="group" :aria-label="`${label}. Use the left and right arrow keys to read each session.`" @pointerdown="pick" @pointermove="pick" @keydown="key">
+    <div
+      ref="box"
+      class="plot"
+      tabindex="0"
+      role="group"
+      :aria-label="`${label}. Use the left and right arrow keys to read each session.`"
+      @pointerdown="pick"
+      @pointermove="pick"
+      @keydown="key"
+    >
       <svg :width="width" :height="H" aria-hidden="true">
         <g v-for="t in scale.ticks" :key="t">
-          <line :x1="PAD.l" :x2="width - PAD.r" :y1="y(t)" :y2="y(t)" class="grid" />
+          <line
+            :x1="PAD.l"
+            :x2="width - PAD.r"
+            :y1="y(t)"
+            :y2="y(t)"
+            class="grid"
+          />
           <text :x="PAD.l - 8" :y="y(t) + 4" text-anchor="end">{{ fmt(t, 1) }}</text>
         </g>
         <text v-if="times.length > 1" :x="PAD.l" :y="H - 6">{{ shortDate(times[0]) }}</text>
         <text :x="times.length > 1 ? width - PAD.r : x(times[0])" :y="H - 6" :text-anchor="times.length > 1 ? 'end' : 'middle'">{{ shortDate(times.at(-1)!) }}</text>
-        <line :x1="x(at)" :x2="x(at)" :y1="PAD.t" :y2="H - PAD.b" class="cross" />
+        <line
+          :x1="x(at)"
+          :x2="x(at)"
+          :y1="PAD.t"
+          :y2="H - PAD.b"
+          class="cross"
+        />
         <g v-for="s in series" :key="s.key">
-          <path :d="path(s.points)" fill="none" :stroke="s.color" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-          <circle v-for="p in s.points.filter((p) => p.t === at)" :key="p.t" :cx="x(p.t)" :cy="y(p.v)" r="5" :fill="s.color" class="dot" />
+          <path
+            :d="path(s.points)"
+            fill="none"
+            :stroke="s.color"
+            stroke-width="2"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          />
+          <circle
+            v-for="p in s.points.filter((p) => p.t === at)"
+            :key="p.t"
+            :cx="x(p.t)"
+            :cy="y(p.v)"
+            r="5"
+            :fill="s.color"
+            class="dot"
+          />
         </g>
       </svg>
     </div>

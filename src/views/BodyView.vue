@@ -28,7 +28,14 @@ async function log() {
     </div>
   </main>
   <div class="cta stack">
-    <div class="pair"><Stepper v-model="weight" :label="unit" name="Body weight" :step="unit === 'lb' ? 0.5 : 0.1" /><label class="field">Day<input v-model="day" type="date" :max="today()" /></label></div>
+    <div class="pair">
+      <Stepper
+        v-model="weight"
+        :label="unit"
+        name="Body weight"
+        :step="unit === 'lb' ? 0.5 : 0.1"
+      /><label class="field">Day<input v-model="day" type="date" :max="today()" /></label>
+    </div>
     <button class="btn main wide" @click="log">Save weight</button>
   </div>
 </template>

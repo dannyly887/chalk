@@ -32,7 +32,18 @@ const sections = computed(() => {
 })
 </script>
 <template>
-  <ExercisePicker :title="`Swap ${exerciseName(exerciseId)}`" :exclude="exerciseId" :sections="sections" @close="emit('close')" @pick="emit('pick', $event[0], always)">
-    <Segments v-if="canKeep" v-model="always" label="How long to swap for" :options="[{ value: false, label: 'Just today' }, { value: true, label: 'Every time' }]" />
+  <ExercisePicker
+    :title="`Swap ${exerciseName(exerciseId)}`"
+    :exclude="exerciseId"
+    :sections="sections"
+    @close="emit('close')"
+    @pick="emit('pick', $event[0], always)"
+  >
+    <Segments
+      v-if="canKeep"
+      v-model="always"
+      label="How long to swap for"
+      :options="[{ value: false, label: 'Just today' }, { value: true, label: 'Every time' }]"
+    />
   </ExercisePicker>
 </template>

@@ -43,7 +43,13 @@ function act() {
         <b>Resume</b>
       </RouterLink>
       <nav class="tabs" aria-label="Main">
-        <RouterLink v-for="t in tabs" :key="t.key" :to="t.to" :class="{ on: route.meta.tab === t.key }" :aria-current="route.meta.tab === t.key ? 'page' : undefined">
+        <RouterLink
+          v-for="t in tabs"
+          :key="t.key"
+          :to="t.to"
+          :class="{ on: route.meta.tab === t.key }"
+          :aria-current="route.meta.tab === t.key ? 'page' : undefined"
+        >
           <Icon :name="t.icon" /><span>{{ t.label }}</span>
         </RouterLink>
       </nav>

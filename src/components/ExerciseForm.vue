@@ -24,13 +24,23 @@ async function submit() {
 </script>
 <template>
   <form class="stack" @submit.prevent="submit">
-    <label class="field">Name<input v-model="draft.name" required maxlength="60" autocomplete="off" /></label>
+    <label class="field">Name<input
+      v-model="draft.name"
+      required
+      maxlength="60"
+      autocomplete="off"
+    /></label>
     <div class="pair">
       <label class="field">Main muscle<select v-model="draft.muscle"><option v-for="m in MUSCLES" :key="m" :value="m">{{ cap(m) }}</option></select></label>
       <label class="field">Equipment<select v-model="draft.equipment"><option v-for="q in EQUIPMENT" :key="q" :value="q">{{ cap(q) }}</option></select></label>
     </div>
     <div class="rows"><label><span class="grow">Log left and right separately</span><input v-model="draft.unilateral" type="checkbox" class="switch" /></label></div>
-    <label class="field">Note<textarea v-model="draft.note" rows="2" maxlength="500" placeholder="Seat height, grip, cues" /></label>
+    <label class="field">Note<textarea
+      v-model="draft.note"
+      rows="2"
+      maxlength="500"
+      placeholder="Seat height, grip, cues"
+    /></label>
     <button class="btn main">Save exercise</button>
   </form>
 </template>

@@ -10,7 +10,13 @@ const text = computed(() => (restDone.value ? `+${clock(-restLeft.value!)}` : cl
 </script>
 <template>
   <span v-if="compact" class="rest-mini" :class="{ over: restDone }">{{ restDone ? 'Rest over' : 'Rest' }} {{ text }}</span>
-  <div v-else class="rest" :class="{ over: restDone }" role="timer" :aria-label="restDone ? 'Rest is over' : 'Rest time left'">
+  <div
+    v-else
+    class="rest"
+    :class="{ over: restDone }"
+    role="timer"
+    :aria-label="restDone ? 'Rest is over' : 'Rest time left'"
+  >
     <div class="rest-fill" :style="{ transform: `scaleX(${part})` }" />
     <span class="rest-text"><b>{{ text }}</b> {{ restDone ? 'Rest over' : 'Rest' }}</span>
     <template v-if="!restDone">

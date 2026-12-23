@@ -93,7 +93,12 @@ async function erase() {
       <RouterLink class="iconbtn" to="/" aria-label="Back to routines"><Icon name="back" /></RouterLink>
       <h1>Edit routine</h1>
     </header>
-    <label class="field">Name<input v-model="routine.name" maxlength="40" autocomplete="off" @focus="routine.name === 'New routine' && ($event.target as HTMLInputElement).select()" /></label>
+    <label class="field">Name<input
+      v-model="routine.name"
+      maxlength="40"
+      autocomplete="off"
+      @focus="routine.name === 'New routine' && ($event.target as HTMLInputElement).select()"
+    /></label>
     <ul v-if="routine.items.length" class="rows">
       <li v-for="i in routine.items" :key="i.id" class="flush">
         <button @click="open = i.id">
@@ -116,13 +121,46 @@ async function erase() {
 
   <Sheet v-if="item && !swapping" :title="exerciseName(item.exerciseId)" @close="open = null">
     <div class="pair">
-      <Stepper v-model="item.sets" label="sets" whole :min="1" :max="20" />
-      <Stepper v-model="weight" :label="unit" name="Target weight" :loads="loadsFor(exercise(item.exerciseId))" />
-      <Stepper :model-value="item.repsMin" label="reps, low" whole :min="1" :max="100" @update:model-value="setMin" />
-      <Stepper :model-value="item.repsMax" label="reps, high" whole :min="1" :max="100" @update:model-value="setMax" />
+      <Stepper
+        v-model="item.sets"
+        label="sets"
+        whole
+        :min="1"
+        :max="20"
+      />
+      <Stepper
+        v-model="weight"
+        :label="unit"
+        name="Target weight"
+        :loads="loadsFor(exercise(item.exerciseId))"
+      />
+      <Stepper
+        :model-value="item.repsMin"
+        label="reps, low"
+        whole
+        :min="1"
+        :max="100"
+        @update:model-value="setMin"
+      />
+      <Stepper
+        :model-value="item.repsMax"
+        label="reps, high"
+        whole
+        :min="1"
+        :max="100"
+        @update:model-value="setMax"
+      />
     </div>
-    <Stepper v-model="item.restSec" label="sec rest" name="Rest in seconds" whole :step="15" :max="900" />
-    <div class="field">Reps to keep in reserve
+    <Stepper
+      v-model="item.restSec"
+      label="sec rest"
+      name="Rest in seconds"
+      whole
+      :step="15"
+      :max="900"
+    />
+    <div class="field">
+      Reps to keep in reserve
       <Segments v-model="item.rir" label="Reps to keep in reserve" :options="[{ value: null, label: 'Off' }, ...[0, 1, 2, 3].map((n) => ({ value: n, label: String(n) }))]" />
     </div>
     <div class="pair">
@@ -132,8 +170,21 @@ async function erase() {
       <button class="btn danger" @click="drop(item)"><Icon name="trash" />Remove</button>
     </div>
   </Sheet>
-  <SwapSheet v-if="item && swapping" :exercise-id="item.exerciseId" :original="item.exerciseId" :can-keep="false" @close="swapping = false" @pick="swap" />
-  <ExercisePicker v-if="adding" title="Add exercises" multi @close="adding = false" @pick="add" />
+  <SwapSheet
+    v-if="item && swapping"
+    :exercise-id="item.exerciseId"
+    :original="item.exerciseId"
+    :can-keep="false"
+    @close="swapping = false"
+    @pick="swap"
+  />
+  <ExercisePicker
+    v-if="adding"
+    title="Add exercises"
+    multi
+    @close="adding = false"
+    @pick="add"
+  />
   <Sheet v-if="removing" :title="`Delete ${routine?.name}?`" @close="removing = false">
     <p>Workouts you logged with it stay in your history{{ partner && !routine?.alternateOf ? `, and ${partner.name} stays as its own day` : '' }}.</p>
     <button class="btn danger" @click="erase">Delete routine</button>

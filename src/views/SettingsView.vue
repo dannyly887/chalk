@@ -100,7 +100,14 @@ const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
     <h2>Logging</h2>
     <Segments v-model="units" label="Units" :options="[{ value: 'lb', label: 'Pounds (lb)' }, { value: 'kg', label: 'Kilograms (kg)' }]" />
     <div class="field">Weight step<Segments v-model="step" label="Weight step" :options="STEPS" /></div>
-    <Stepper v-model="s.restSec" label="sec rest" name="Rest for new exercises, in seconds" whole :step="15" :max="900" />
+    <Stepper
+      v-model="s.restSec"
+      label="sec rest"
+      name="Rest for new exercises, in seconds"
+      whole
+      :step="15"
+      :max="900"
+    />
     <div class="rows">
       <label><span class="grow"><span>Ask for reps in reserve</span><span class="muted small">Optional on every set</span></span><input v-model="s.trackRir" type="checkbox" class="switch" /></label>
       <label><span class="grow"><span>Rest between left and right</span><span class="muted small">Off: rest starts after both sides</span></span><input v-model="s.restBetweenSides" type="checkbox" class="switch" /></label>
@@ -136,13 +143,47 @@ const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
 
   <Sheet v-if="g" :title="real ? 'Edit gym' : 'New gym'" @close="g = null">
     <label class="field">Name<input v-model="g.name" maxlength="40" autocomplete="off" /></label>
-    <div class="rows"><label v-for="e in EQUIPMENT.filter((x) => x !== 'bodyweight')" :key="e"><span class="grow">{{ cap(e) }}</span><input type="checkbox" class="switch" :checked="g.equipment.includes(e)" @change="flip(e)" /></label></div>
+    <div class="rows">
+      <label v-for="e in EQUIPMENT.filter((x) => x !== 'bodyweight')" :key="e"><span class="grow">{{ cap(e) }}</span><input
+        type="checkbox"
+        class="switch"
+        :checked="g.equipment.includes(e)"
+        @change="flip(e)"
+      /></label>
+    </div>
     <label v-if="g.equipment.includes('dumbbell')" class="field">Dumbbell weights, {{ g.dumbbells?.unit ?? unit }}<input v-model.lazy="dumbbells" inputmode="text" placeholder="Leave empty for any weight" /></label>
     <button v-if="g.equipment.includes('dumbbell') && !g.dumbbells" class="btn line" @click="g.dumbbells = { unit: 'lb', weights: [...SELECTTECH_552.weights] }">Use Bowflex 552 weights</button>
-    <div v-if="g.equipment.includes('cable') || g.equipment.includes('smith')" class="rows"><label><span class="grow"><span>Enter cables by plate number</span><span v-if="g.stack" class="muted small">{{ g.stack.plates }} plates of {{ fmt(g.stack.perPlate) }} {{ g.stack.unit }} on each stack</span></span><input type="checkbox" class="switch" :checked="!!g.stack" @change="g.stack = g.stack ? null : { ...CENTR_3 }" /></label></div>
+    <div v-if="g.equipment.includes('cable') || g.equipment.includes('smith')" class="rows">
+      <label><span class="grow"><span>Enter cables by plate number</span><span v-if="g.stack" class="muted small">{{ g.stack.plates }} plates of {{ fmt(g.stack.perPlate) }} {{ g.stack.unit }} on each stack</span></span><input
+        type="checkbox"
+        class="switch"
+        :checked="!!g.stack"
+        @change="g.stack = g.stack ? null : { ...CENTR_3 }"
+      /></label>
+    </div>
     <template v-if="g.stack">
-      <div class="pair"><Stepper v-model="g.stack.plates" label="plates" name="Plates on each stack" whole :min="1" :max="100" /><Stepper v-model="g.stack.perPlate" :label="`${g.stack.unit} each`" name="Weight of one plate" :step="2.5" :min="0.5" /></div>
-      <Stepper v-model="g.stack.addon" :label="`${g.stack.unit} add-on`" name="Add-on weight for one stack" :step="2.5" />
+      <div class="pair">
+        <Stepper
+          v-model="g.stack.plates"
+          label="plates"
+          name="Plates on each stack"
+          whole
+          :min="1"
+          :max="100"
+        /><Stepper
+          v-model="g.stack.perPlate"
+          :label="`${g.stack.unit} each`"
+          name="Weight of one plate"
+          :step="2.5"
+          :min="0.5"
+        />
+      </div>
+      <Stepper
+        v-model="g.stack.addon"
+        :label="`${g.stack.unit} add-on`"
+        name="Add-on weight for one stack"
+        :step="2.5"
+      />
       <p class="muted small">The add-on is its stamped weight. At 2:1 you feel half: {{ fmt(g.stack.addon / 2) }} {{ g.stack.unit }} a side.</p>
     </template>
     <button class="btn main" @click="saveGym">Save gym</button>

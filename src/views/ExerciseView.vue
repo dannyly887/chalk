@@ -41,23 +41,39 @@ async function erase() { await remove('exercises', props.id); void router.push('
 </script>
 <template>
   <main v-if="ex" class="page">
-    <header class="top"><button class="iconbtn" aria-label="Back" @click="router.back()"><Icon name="back" /></button><h1>{{ ex.name }}</h1><button v-if="!ex.deleted" class="iconbtn" aria-label="Edit exercise" @click="editing = true"><Icon name="edit" /></button></header>
+    <header class="top">
+      <button class="iconbtn" aria-label="Back" @click="router.back()"><Icon name="back" /></button><h1>{{ ex.name }}</h1><button
+        v-if="!ex.deleted"
+        class="iconbtn"
+        aria-label="Edit exercise"
+        @click="editing = true"
+      >
+        <Icon name="edit" />
+      </button>
+    </header>
     <p class="muted">{{ cap(ex.muscle) }}, {{ ex.equipment }}<template v-if="ex.unilateral">, left and right</template><template v-if="ex.deleted">. Deleted, kept for your history</template></p>
     <p v-if="ex.note" class="card">{{ ex.note }}</p>
     <template v-if="history.length">
       <section class="card stack">
         <Segments v-model="metric" label="What to chart" :options="METRICS" />
-        <LineChart v-if="series.length" :series="series" :unit="metric === 'reps' ? 'reps' : unit" :label="METRICS.find((m) => m.value === metric)!.long" />
+        <LineChart
+          v-if="series.length"
+          :series="series"
+          :unit="metric === 'reps' ? 'reps' : unit"
+          :label="METRICS.find((m) => m.value === metric)!.long"
+        />
         <p v-else class="muted">Nothing to chart here{{ metric === 'orm' ? '. The estimate needs a set of 12 reps or fewer with weight' : ' for this range' }}.</p>
         <Segments v-model="range" label="Range" :options="RANGES" />
       </section>
       <h2>Personal records</h2>
       <section v-for="s in records" :key="s.side" class="card">
         <h3 v-if="records.length > 1 || s.side !== 'both'" class="side"><i :style="{ background: `var(--${s.side})` }" />{{ NAME[s.side] }}</h3>
-        <dl><div v-for="r in s.records" :key="r.label">
-          <dt>{{ r.label }}<span class="muted small">{{ shortDate(r.at) }}<template v-if="r.set">, {{ load(r.set, unit, ex) }} × {{ r.set.reps }}</template></span></dt>
-          <dd class="num">{{ fmt(r.value, 1) }} <small>{{ r.label === 'Most reps' ? 'reps' : unit }}</small></dd>
-        </div></dl>
+        <dl>
+          <div v-for="r in s.records" :key="r.label">
+            <dt>{{ r.label }}<span class="muted small">{{ shortDate(r.at) }}<template v-if="r.set">, {{ load(r.set, unit, ex) }} × {{ r.set.reps }}</template></span></dt>
+            <dd class="num">{{ fmt(r.value, 1) }} <small>{{ r.label === 'Most reps' ? 'reps' : unit }}</small></dd>
+          </div>
+        </dl>
       </section>
       <h2>Every session</h2>
       <div class="rows">

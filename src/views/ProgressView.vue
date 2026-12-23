@@ -37,7 +37,14 @@ const body = computed(() => state.bodyweights.at(-1))
       <div class="weeks">
         <button class="iconbtn" aria-label="Previous week" @click="week = shiftWeek(week, -1)"><Icon name="back" /></button>
         <div><h2>Sets per muscle</h2><span class="muted small">{{ thisWeek ? 'This week' : `Week of ${shortDate(week)}` }}, {{ plural(total, 'working set') }}</span></div>
-        <button class="iconbtn" aria-label="Next week" :disabled="thisWeek" @click="week = shiftWeek(week, 1)"><Icon name="right" /></button>
+        <button
+          class="iconbtn"
+          aria-label="Next week"
+          :disabled="thisWeek"
+          @click="week = shiftWeek(week, 1)"
+        >
+          <Icon name="right" />
+        </button>
       </div>
       <dl class="bars">
         <div v-for="m in MUSCLES" :key="m">
@@ -51,7 +58,14 @@ const body = computed(() => state.bodyweights.at(-1))
     <RouterLink to="/body" class="card link"><span class="grow"><h3>Body weight</h3><span class="muted small">{{ body ? `${showWeight(body.weight, body.unit, unit)} ${unit} on ${shortDate(new Date(`${body.day}T12:00`).getTime())}` : 'Log your weight and see the trend' }}</span></span><Icon name="right" class="muted" /></RouterLink>
 
     <h2>Exercises</h2>
-    <input v-model="q" class="search" type="search" placeholder="Search all exercises" aria-label="Search all exercises" autocomplete="off" />
+    <input
+      v-model="q"
+      class="search"
+      type="search"
+      placeholder="Search all exercises"
+      aria-label="Search all exercises"
+      autocomplete="off"
+    />
     <div v-if="list.length" class="rows">
       <RouterLink v-for="e in list" :key="e.id" :to="`/exercise/${e.id}`">
         <span class="grow"><span>{{ e.name }}</span><span class="muted small">{{ cap(e.muscle) }}, {{ lastDone.has(e.id) ? ago(lastDone.get(e.id)!) : 'not done yet' }}</span></span><Icon name="right" class="muted" />

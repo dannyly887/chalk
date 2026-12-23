@@ -34,15 +34,38 @@ function typed(ev: Event) {
 }
 </script>
 <template>
-  <div class="stepper" :class="{ whole }" role="group" :aria-label="name ?? label">
+  <div
+    class="stepper"
+    :class="{ whole }"
+    role="group"
+    :aria-label="name ?? label"
+  >
     <label>
-      <input :value="show ?? fmt(model).replace(/,/g, '')" :inputmode="whole ? 'numeric' : 'decimal'" enterkeyhint="done" autocomplete="off" :aria-label="name ?? label"
-        @focus="($event.target as HTMLInputElement).select()" @change="typed" @keydown.enter="($event.target as HTMLInputElement).blur()" />
+      <input
+        :value="show ?? fmt(model).replace(/,/g, '')"
+        :inputmode="whole ? 'numeric' : 'decimal'"
+        enterkeyhint="done"
+        autocomplete="off"
+        :aria-label="name ?? label"
+        @focus="($event.target as HTMLInputElement).select()"
+        @change="typed"
+        @keydown.enter="($event.target as HTMLInputElement).blur()"
+      />
       <span>{{ label }}</span>
     </label>
     <div class="stepper-btns">
-      <button v-for="d in ([-1, 1] as const)" :key="d" type="button" :aria-label="`${d < 0 ? 'Less' : 'More'} ${name ?? label}`"
-        @pointerdown="press(d)" @pointerup="release" @pointerleave="release" @pointercancel="release" @contextmenu.prevent @click="tap(d)">
+      <button
+        v-for="d in ([-1, 1] as const)"
+        :key="d"
+        type="button"
+        :aria-label="`${d < 0 ? 'Less' : 'More'} ${name ?? label}`"
+        @pointerdown="press(d)"
+        @pointerup="release"
+        @pointerleave="release"
+        @pointercancel="release"
+        @contextmenu.prevent
+        @click="tap(d)"
+      >
         <Icon :name="d < 0 ? 'minus' : 'plus'" />
       </button>
     </div>

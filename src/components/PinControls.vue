@@ -10,9 +10,30 @@ const emit = defineEmits<{ mode: [byPlate: boolean]; change: [Partial<StackUse>]
   <div class="rig" role="group" aria-label="How the weight is set">
     <span class="how"><button :aria-pressed="!pin" @click="emit('mode', false)">{{ unit }}</button><button :aria-pressed="!!pin" @click="emit('mode', true)">Plate #</button></span>
     <template v-if="pin">
-      <span class="how"><button v-for="r in ([2, 1] as const)" :key="r" :aria-pressed="pin.ratio === r" @click="emit('change', { ratio: r })">{{ r }}:1</button></span>
-      <button v-if="!smith" class="flip" :aria-label="`Using ${pin.handles === 1 ? 'one handle' : 'both handles'}. Tap to change`" @click="emit('change', { handles: pin.handles === 1 ? 2 : 1 })">{{ pin.handles === 1 ? '1 handle' : 'Both' }}</button>
-      <button v-if="spec.addon" class="flip" role="checkbox" :aria-checked="pin.addon" aria-label="Add-on weight" @click="emit('change', { addon: !pin.addon })"><Icon v-if="pin.addon" name="check" />Add-on</button>
+      <span class="how"><button
+        v-for="r in ([2, 1] as const)"
+        :key="r"
+        :aria-pressed="pin.ratio === r"
+        @click="emit('change', { ratio: r })"
+      >{{ r }}:1</button></span>
+      <button
+        v-if="!smith"
+        class="flip"
+        :aria-label="`Using ${pin.handles === 1 ? 'one handle' : 'both handles'}. Tap to change`"
+        @click="emit('change', { handles: pin.handles === 1 ? 2 : 1 })"
+      >
+        {{ pin.handles === 1 ? '1 handle' : 'Both' }}
+      </button>
+      <button
+        v-if="spec.addon"
+        class="flip"
+        role="checkbox"
+        :aria-checked="pin.addon"
+        aria-label="Add-on weight"
+        @click="emit('change', { addon: !pin.addon })"
+      >
+        <Icon v-if="pin.addon" name="check" />Add-on
+      </button>
     </template>
   </div>
 </template>

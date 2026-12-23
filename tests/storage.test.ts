@@ -110,21 +110,25 @@ describe('backup', () => {
     expect(() => parseBackup('nope')).toThrow('not valid JSON')
     expect(() => parseBackup('null')).toThrow('not a Chalk backup')
     expect(() => parseBackup('{"app":"other"}')).toThrow('not a Chalk backup')
-    const cases: [(b: any) => void, string][] = [
-      [(b) => (b.version = 2), 'newer version'],
-      [(b) => (b.data.workouts[0].id = 'w1'), 'id should be a UUID'],
-      [(b) => delete b.data.workouts[0].deleted, 'deleted should be true or false'],
-      [(b) => (b.data.workouts[0].items[0].groups[0].entries[0].weight = '100'), 'weight should be a number'],
-      [(b) => (b.data.workouts[0].items[0].groups[0].entries = []), 'left and right'],
-      [(b) => (b.data.exercises = []), 'included in the file'],
-      [(b) => b.data.exercises.push(b.data.exercises[0]), 'repeated ids'],
-      [(b) => delete b.data.routines, 'routines should be a list'],
-      [(b) => (b.data.settings[0].step = { lb: 0, kg: 1 }), 'more than 0'],
+    const GONE = undefined
+    const entries = 'workouts.0.items.0.groups.0.entries'
+    const cases: [path: string, value: unknown, message: string][] = [
+      ['workouts.0.id', 'w1', 'id should be a UUID'],
+      ['workouts.0.deleted', GONE, 'deleted should be true or false'],
+      [`${entries}.0.weight`, '100', 'weight should be a number'],
+      [entries, [], 'left and right'],
+      ['exercises', [], 'included in the file'],
+      ['exercises.1', e, 'repeated ids'],
+      ['routines', GONE, 'routines should be a list'],
+      ['settings.0.step', { lb: 0, kg: 1 }, 'more than 0'],
     ]
-    for (const [breakIt, msg] of cases) {
+    expect(() => parseBackup(JSON.stringify({ ...good(), version: 2 }))).toThrow('newer version')
+    for (const [path, value, message] of cases) {
       const b = good()
-      breakIt(b)
-      expect(() => parseBackup(JSON.stringify(b)), msg).toThrow(msg)
+      const keys = path.split('.')
+      const last = keys.pop()!
+      keys.reduce((o, k) => o[k], b.data)[last] = value
+      expect(() => parseBackup(JSON.stringify(b)), message).toThrow(message)
     }
   })
 })

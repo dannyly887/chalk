@@ -41,17 +41,42 @@ function created(e: Exercise) {
 </script>
 <template>
   <Sheet :title="creating ? 'New exercise' : title" tall @close="creating ? (creating = false) : emit('close')">
-    <ExerciseForm v-if="creating" :name="cap(q.trim())" :muscle="muscle" @saved="created" />
+    <ExerciseForm
+      v-if="creating"
+      :name="cap(q.trim())"
+      :muscle="muscle"
+      @saved="created"
+    />
     <template v-else>
       <slot />
-      <input v-model="q" class="search" type="search" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off" />
+      <input
+        v-model="q"
+        class="search"
+        type="search"
+        placeholder="Search exercises"
+        aria-label="Search exercises"
+        autocomplete="off"
+      />
       <div class="chips">
-        <button v-for="m in MUSCLES" :key="m" class="chip" :aria-pressed="muscle === m" @click="muscle = muscle === m ? null : m">{{ cap(m) }}</button>
+        <button
+          v-for="m in MUSCLES"
+          :key="m"
+          class="chip"
+          :aria-pressed="muscle === m"
+          @click="muscle = muscle === m ? null : m"
+        >
+          {{ cap(m) }}
+        </button>
       </div>
       <section v-for="s in lists" :key="s.title" class="stack">
         <h3 v-if="s.title">{{ s.title }}</h3>
         <div v-if="s.items.length" class="rows">
-          <button v-for="e in s.items" :key="e.id" :aria-pressed="multi ? chosen.includes(e.id) : undefined" @click="tap(e.id)">
+          <button
+            v-for="e in s.items"
+            :key="e.id"
+            :aria-pressed="multi ? chosen.includes(e.id) : undefined"
+            @click="tap(e.id)"
+          >
             <span class="grow"><span>{{ e.name }}</span><span class="muted small">{{ cap(e.muscle) }}, {{ e.equipment }}<template v-if="e.unilateral">, left and right</template></span></span>
             <Icon v-if="multi" :name="chosen.includes(e.id) ? 'check' : 'plus'" :class="{ muted: !chosen.includes(e.id) }" />
           </button>

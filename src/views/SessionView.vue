@@ -67,7 +67,12 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
       <p v-if="i.swappedFrom" class="muted small">Instead of {{ exerciseName(i.swappedFrom) }}</p>
       <ol>
         <li v-for="g in i.groups" :key="g.id">
-          <button v-for="e in g.entries" :key="e.side" :aria-label="`Edit ${e.side === 'both' ? '' : e.side} ${load(e, unit, exercise(i.exerciseId))} times ${e.reps}`" @click="edit(i, g, e)">
+          <button
+            v-for="e in g.entries"
+            :key="e.side"
+            :aria-label="`Edit ${e.side === 'both' ? '' : e.side} ${load(e, unit, exercise(i.exerciseId))} times ${e.reps}`"
+            @click="edit(i, g, e)"
+          >
             <i v-if="e.side !== 'both'">{{ e.side === 'left' ? 'L' : 'R' }}</i>
             <span class="num">{{ load(e, unit, exercise(i.exerciseId)) }} × {{ e.reps }}</span>
             <small>{{ [KIND[g.kind], e.stack && `#${e.stack.plates}${e.stack.addon ? '+' : ''}`, e.rir !== null && `RIR ${e.rir}${e.rir === 4 ? '+' : ''}`].filter(Boolean).join(', ') }}</small>
@@ -75,19 +80,53 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
         </li>
       </ol>
     </section>
-    <label class="field">Workout note<textarea v-model="w.note" rows="2" maxlength="1000" @change="save('workouts', w)" /></label>
+    <label class="field">Workout note<textarea
+      v-model="w.note"
+      rows="2"
+      maxlength="1000"
+      @change="save('workouts', w)"
+    /></label>
     <button class="btn line danger" @click="removing = true"><Icon name="trash" />Delete workout</button>
   </main>
   <main v-else class="page"><h1>Workout not found</h1><RouterLink class="btn" to="/history">Back to history</RouterLink></main>
 
   <Sheet v-if="editing && draft" :title="exerciseName(editing.item.exerciseId)" @close="editing = null">
-    <PinControls v-if="spec" :pin="draft.stack" :spec="spec" :smith="ex?.equipment === 'smith'" @mode="byPlate" @change="setPin" />
+    <PinControls
+      v-if="spec"
+      :pin="draft.stack"
+      :spec="spec"
+      :smith="ex?.equipment === 'smith'"
+      @mode="byPlate"
+      @change="setPin"
+    />
     <div class="pair">
-      <Stepper v-if="spec && draft.stack" :model-value="draft.stack.plates" :label="`= ${load(draft, unit, ex)} ${unit}`" name="Plate number" whole :min="1" :max="spec.plates" @update:model-value="setPin({ plates: $event })" />
-      <Stepper v-else v-model="weight" :label="unit" name="Weight" :loads="loadsFor(ex, at)" />
-      <Stepper v-model="draft.reps" label="reps" name="Reps" whole :max="200" />
+      <Stepper
+        v-if="spec && draft.stack"
+        :model-value="draft.stack.plates"
+        :label="`= ${load(draft, unit, ex)} ${unit}`"
+        name="Plate number"
+        whole
+        :min="1"
+        :max="spec.plates"
+        @update:model-value="setPin({ plates: $event })"
+      />
+      <Stepper
+        v-else
+        v-model="weight"
+        :label="unit"
+        name="Weight"
+        :loads="loadsFor(ex, at)"
+      />
+      <Stepper
+        v-model="draft.reps"
+        label="reps"
+        name="Reps"
+        whole
+        :max="200"
+      />
     </div>
-    <div class="field">Reps in reserve
+    <div class="field">
+      Reps in reserve
       <Segments v-model="draft.rir" label="Reps in reserve" :options="[{ value: null, label: 'None' }, ...[0, 1, 2, 3, 4].map((n) => ({ value: n, label: n === 4 ? '4+' : String(n) }))]" />
     </div>
     <button class="btn main" @click="apply">Save set</button>

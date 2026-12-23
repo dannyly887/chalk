@@ -37,7 +37,12 @@ async function restore() { for (const r of starterRoutines()) await save('routin
       <button v-if="gym" class="chip" @click="gyms = true"><Icon name="pin" />{{ gym.name }}</button>
     </header>
     <ul v-if="ordered.length" class="stack routines" aria-label="Routines">
-      <li v-for="r in ordered" :key="r.id" class="routine" :class="{ on: selected?.id === r.id }">
+      <li
+        v-for="r in ordered"
+        :key="r.id"
+        class="routine"
+        :class="{ on: selected?.id === r.id }"
+      >
         <button class="routine-pick" :aria-pressed="selected?.id === r.id" @click="picked = r.id">
           <span class="routine-name">{{ r.name }}<small v-if="nextRoutine?.id === r.id">Next up</small></span>
           <span class="muted small clip">{{ r.items.map((i) => exerciseName(i.exerciseId)).join(', ') || 'No exercises yet' }}</span>
@@ -63,7 +68,12 @@ async function restore() { for (const r of starterRoutines()) await save('routin
 
   <Sheet v-if="gyms" title="Where are you training?" @close="gyms = false">
     <div class="rows">
-      <button v-for="g in state.gyms" :key="g.id" :aria-pressed="gym?.id === g.id" @click="state.settings.gymId = g.id; gyms = false">
+      <button
+        v-for="g in state.gyms"
+        :key="g.id"
+        :aria-pressed="gym?.id === g.id"
+        @click="state.settings.gymId = g.id; gyms = false"
+      >
         <span class="grow"><span>{{ g.name }}</span><span class="muted small">{{ g.equipment.join(', ') }}</span></span>
         <Icon v-if="gym?.id === g.id" name="check" />
       </button>

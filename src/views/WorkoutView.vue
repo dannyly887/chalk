@@ -298,8 +298,22 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
 
         <ol ref="list" class="sets" aria-label="Sets">
           <li v-for="g in item.groups" :key="g.id" :class="{ now: cur?.group.id === g.id, done: isDone(g) }">
-            <button class="badge" :class="g.kind" :aria-label="`Set ${badge(item, g)}: change type or remove`" @click="kindOf = g.id; panel = 'kind'">{{ badge(item, g) }}</button>
-            <button v-for="e in g.entries" :key="e.side" class="cell" :class="[e.side, { sel: cur?.entry === e, ok: e.doneAt !== null }]" :aria-pressed="cur?.entry === e" @click="select(item, g, e.side)">
+            <button
+              class="badge"
+              :class="g.kind"
+              :aria-label="`Set ${badge(item, g)}: change type or remove`"
+              @click="kindOf = g.id; panel = 'kind'"
+            >
+              {{ badge(item, g) }}
+            </button>
+            <button
+              v-for="e in g.entries"
+              :key="e.side"
+              class="cell"
+              :class="[e.side, { sel: cur?.entry === e, ok: e.doneAt !== null }]"
+              :aria-pressed="cur?.entry === e"
+              @click="select(item, g, e.side)"
+            >
               <i v-if="e.side !== 'both'">{{ e.side === 'left' ? 'L' : 'R' }}</i>
               <span class="what"><span class="num">{{ load(e, unit, ex) }} × {{ e.reps }}</span><small v-if="rowNote(e)">{{ rowNote(e) }}</small></span>
               <Icon v-if="e.doneAt !== null" name="check" />
@@ -320,15 +334,55 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
     <section ref="dock" class="dock" aria-label="Log a set">
       <RestBar v-if="state.rest" />
       <template v-if="cur">
-        <PinControls v-if="canStack" :pin="pin" :spec="spec!" :smith="ex?.equipment === 'smith'" @mode="byPlate" @change="setPin" />
+        <PinControls
+          v-if="canStack"
+          :pin="pin"
+          :spec="spec!"
+          :smith="ex?.equipment === 'smith'"
+          @mode="byPlate"
+          @change="setPin"
+        />
         <div class="pair">
-          <Stepper v-if="pin" v-model="plates" :label="`= ${load(cur.entry, unit, ex)} ${unit}`" name="Plate number" whole :min="1" :max="spec!.plates" />
-          <Stepper v-else v-model="weight" :label="unit" name="Weight" :loads="loads" :show="weight === 0 && ex?.equipment === 'bodyweight' ? 'BW' : undefined" />
-          <Stepper v-model="cur.entry.reps" label="reps" name="Reps" whole :max="200" />
+          <Stepper
+            v-if="pin"
+            v-model="plates"
+            :label="`= ${load(cur.entry, unit, ex)} ${unit}`"
+            name="Plate number"
+            whole
+            :min="1"
+            :max="spec!.plates"
+          />
+          <Stepper
+            v-else
+            v-model="weight"
+            :label="unit"
+            name="Weight"
+            :loads="loads"
+            :show="weight === 0 && ex?.equipment === 'bodyweight' ? 'BW' : undefined"
+          />
+          <Stepper
+            v-model="cur.entry.reps"
+            label="reps"
+            name="Reps"
+            whole
+            :max="200"
+          />
         </div>
-        <div v-if="state.settings.trackRir && (cur.group.kind === 'work' || cur.group.kind === 'drop')" class="rir" role="group" aria-label="Reps in reserve">
+        <div
+          v-if="state.settings.trackRir && (cur.group.kind === 'work' || cur.group.kind === 'drop')"
+          class="rir"
+          role="group"
+          aria-label="Reps in reserve"
+        >
           <span>RIR</span>
-          <button v-for="n in [0, 1, 2, 3, 4]" :key="n" :aria-pressed="cur.entry.rir === n" @click="cur.entry.rir = cur.entry.rir === n ? null : n">{{ n }}{{ n === 4 ? '+' : '' }}</button>
+          <button
+            v-for="n in [0, 1, 2, 3, 4]"
+            :key="n"
+            :aria-pressed="cur.entry.rir === n"
+            @click="cur.entry.rir = cur.entry.rir === n ? null : n"
+          >
+            {{ n }}{{ n === 4 ? '+' : '' }}
+          </button>
         </div>
         <div class="go">
           <template v-if="cur.entry.doneAt === null">
@@ -354,12 +408,30 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
       </nav>
     </section>
 
-    <SwapSheet v-if="panel === 'swap' && item" :exercise-id="item.exerciseId" :original="item.swappedFrom ?? item.exerciseId" :can-keep="!!w.routineId" @close="panel = null" @pick="swap" />
-    <ExercisePicker v-if="panel === 'add'" title="Add exercises" multi @close="panel = null" @pick="add" />
+    <SwapSheet
+      v-if="panel === 'swap' && item"
+      :exercise-id="item.exerciseId"
+      :original="item.swappedFrom ?? item.exerciseId"
+      :can-keep="!!w.routineId"
+      @close="panel = null"
+      @pick="swap"
+    />
+    <ExercisePicker
+      v-if="panel === 'add'"
+      title="Add exercises"
+      multi
+      @close="panel = null"
+      @pick="add"
+    />
 
     <Sheet v-if="panel === 'list'" title="Exercises" @close="panel = null">
       <div class="rows">
-        <button v-for="i in w.items" :key="i.id" :aria-current="i === item || undefined" @click="jump(i)">
+        <button
+          v-for="i in w.items"
+          :key="i.id"
+          :aria-current="i === item || undefined"
+          @click="jump(i)"
+        >
           <span class="grow"><span :class="{ here: i === item }">{{ exerciseName(i.exerciseId) }}</span><span class="muted small">{{ i.groups.filter((g) => isWork(g) && isDone(g)).length }} of {{ plural(i.groups.filter(isWork).length, 'set') }}<template v-if="i.swappedFrom">, instead of {{ exerciseName(i.swappedFrom) }}</template></span></span>
           <Icon v-if="itemDone(i)" name="check" class="tick" />
         </button>
@@ -368,7 +440,15 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
     </Sheet>
 
     <Sheet v-if="panel === 'more'" title="More" @close="panel = null">
-      <Stepper v-if="item" v-model="item.restSec" label="sec rest" :name="`Rest after ${exerciseName(item.exerciseId)}`" whole :step="15" :max="900" />
+      <Stepper
+        v-if="item"
+        v-model="item.restSec"
+        label="sec rest"
+        :name="`Rest after ${exerciseName(item.exerciseId)}`"
+        whole
+        :step="15"
+        :max="900"
+      />
       <div class="rows">
         <button v-if="item" @click="openNote"><Icon name="note" /><span class="grow">{{ ex?.note ? 'Edit' : 'Add' }} exercise note</span></button>
         <button v-if="state.routines.length" @click="panel = 'routine'"><Icon name="swap" /><span class="grow">Switch to another routine</span></button>
@@ -389,7 +469,12 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
 
     <Sheet v-if="panel === 'kind' && kindGroup && item" :title="`Set ${badge(item, kindGroup)}`" @close="panel = null">
       <div class="rows">
-        <button v-for="k in KINDS" :key="k.kind" :aria-pressed="kindGroup.kind === k.kind" @click="setKind(k.kind)">
+        <button
+          v-for="k in KINDS"
+          :key="k.kind"
+          :aria-pressed="kindGroup.kind === k.kind"
+          @click="setKind(k.kind)"
+        >
           <span class="grow"><span>{{ k.label }}</span><span class="muted small">{{ k.hint }}</span></span><Icon v-if="kindGroup.kind === k.kind" name="check" />
         </button>
       </div>
@@ -397,14 +482,24 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
     </Sheet>
 
     <Sheet v-if="panel === 'note'" title="Exercise note" @close="panel = null">
-      <label class="field">Shown every time you do {{ exerciseName(item!.exerciseId) }}<textarea v-model="note" rows="4" maxlength="500" placeholder="Seat height, grip, cues" /></label>
+      <label class="field">Shown every time you do {{ exerciseName(item!.exerciseId) }}<textarea
+        v-model="note"
+        rows="4"
+        maxlength="500"
+        placeholder="Seat height, grip, cues"
+      /></label>
       <button class="btn main" @click="saveNote">Save note</button>
     </Sheet>
 
     <Sheet v-if="panel === 'finish'" :title="totals.sets ? 'Finish workout?' : 'Nothing logged yet'" @close="panel = null">
       <template v-if="totals.sets">
         <p>{{ plural(totals.sets, 'set') }}, {{ fmt(totals.volume, 0) }} {{ unit }} lifted in total.<template v-if="!allDone"> Sets you didn’t log are left out.</template></p>
-        <label class="field">Workout note<textarea v-model="w.note" rows="2" maxlength="1000" placeholder="How it went" /></label>
+        <label class="field">Workout note<textarea
+          v-model="w.note"
+          rows="2"
+          maxlength="1000"
+          placeholder="How it went"
+        /></label>
         <button class="btn main" :disabled="saving" @click="finish">Save workout</button>
       </template>
       <p v-else>Log at least one working set to save this workout.</p>
