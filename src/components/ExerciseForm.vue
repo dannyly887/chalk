@@ -1,6 +1,6 @@
 <script lang="ts">
 /** A new exercise that was closed before saving, offered again next time. */
-let unfinished: Exercise | null = null
+const unfinished: { exercise?: Exercise } = {}
 </script>
 <script setup lang="ts">
 import { onBeforeUnmount, reactive } from 'vue'
@@ -12,7 +12,7 @@ import { defaultStack } from '../lib/seed'
 
 const props = defineProps<{ exercise?: Exercise; name?: string; muscle?: Muscle | null }>()
 const emit = defineEmits<{ saved: [Exercise] }>()
-const kept = !props.exercise && unfinished && (!props.name || props.name === unfinished.name) ? unfinished : null
+const kept = !props.exercise && (!props.name || props.name === unfinished.exercise?.name) ? unfinished.exercise : undefined
 const draft = reactive<Exercise>(
   props.exercise || kept
     ? { ...(props.exercise ?? kept!) }
@@ -23,7 +23,7 @@ async function submit() {
   draft.name = draft.name.trim()
   if (!draft.name) return
   done = true
-  unfinished = null
+  unfinished.exercise = undefined
   // New cable and Smith exercises start with plate entry; moving off those drops it.
   if (!props.exercise || props.exercise.equipment !== draft.equipment) draft.stack = defaultStack(draft.name, draft.equipment)
   await save('exercises', { ...draft })
@@ -33,7 +33,7 @@ async function submit() {
 onBeforeUnmount(() => {
   if (done) return
   const was = props.exercise
-  if (!was) { if (draft.name.trim()) unfinished = { ...draft }; return }
+  if (!was) { if (draft.name.trim()) unfinished.exercise = { ...draft }; return }
   if (!draft.name.trim() || JSON.stringify(draft) === JSON.stringify(was)) return
   void submit()
   toast(`Saved changes to ${draft.name}.`, 'Undo', () => void save('exercises', { ...was }))
