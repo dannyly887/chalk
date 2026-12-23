@@ -95,7 +95,8 @@ const body = computed(() => state.bodyweights.at(-1))
         </tbody>
       </table>
       <p v-if="muscles.length" class="muted small">
-        {{ thisWeek ? 'The target is one round of your routines. ' : '' }}Left and right together are one set. Warm-ups and drop sets aren’t counted.
+        {{ thisWeek ? 'The target is one round of your routines.' : '' }}
+        Left and right together are one set. Warm-ups and drop sets aren’t counted.
       </p>
     </template>
 

@@ -32,6 +32,8 @@ Used on a phone, mid-workout, one-handed. Pushing `main` publishes the live app.
 - Dark first, light follows the phone. Colours, spacing, type and radius come from the tokens at the
   top of `src/style.css`. No one-off values where a token fits.
 - Yellow (`--act`) means "do this next" or "you are here". One yellow button per screen.
+- After a set is logged, Undo sits in the rest bar. Pop-up messages must never cover the next set.
+- Green `PR` marks a set that beat every earlier one. `recordMarks` in `stats.ts` decides.
 - Flat rows with hairlines, not boxed cards. No gradients, emoji, confetti, streaks or pep talk.
 - Touch targets are 48px or more; main actions sit at the bottom in `.cta` with `v-bottom-bar`.
 - Numbers use `.num`. Weights and reps are the largest thing on the workout screen.

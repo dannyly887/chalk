@@ -102,15 +102,16 @@ defineExpose({ focusWeight: () => weightBox.value?.focus() })
     :loads="loads"
     :show="weight === 0 && exercise?.equipment === 'bodyweight' ? 'BW' : undefined"
   >
-    <button
-      v-if="stack"
-      class="setup"
-      :aria-expanded="open"
-      aria-label="Change how the weight is set"
-      @click="open = !open"
-    >
-      {{ weightLabel }}<span>{{ setup }}</span>
-    </button>
+    <template v-if="stack" #default>
+      <button
+        class="setup"
+        :aria-expanded="open"
+        aria-label="Change how the weight is set"
+        @click="open = !open"
+      >
+        {{ weightLabel }}<span>{{ setup }}</span>
+      </button>
+    </template>
   </Stepper>
   <Stepper
     :model-value="entry.reps"

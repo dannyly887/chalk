@@ -144,7 +144,7 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
 </template>
 <style scoped>
 .tally { font: 700 var(--t4)/1.2 var(--cond); }
-.tally .pr { font-size: var(--t3); }
+.tally .pr { font-size: var(--t3); white-space: nowrap; }
 .change { font-size: var(--t2); font-weight: 600; margin: calc(-1 * var(--s2)) 0 var(--s2); }
 .up { color: var(--done); }
 .head { display: flex; align-items: center; min-height: var(--tap); }

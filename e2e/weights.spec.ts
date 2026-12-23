@@ -19,6 +19,11 @@ test('switching to kg and back leaves a planned weight as it was', async ({ page
   await expect(box(page)).toHaveValue('52.5')
 })
 
+test('a dumbbell weight says it is for each hand', async ({ page }) => {
+  await openExercise(page, /Dumbbell Lateral Raise/)
+  await expect(page.getByRole('group', { name: 'Weight', exact: true })).toContainText('lb each')
+})
+
 test('switching to plate numbers and back leaves a typed weight as it was', async ({ page }) => {
   await openExercise(page, /Rope Pushdown/)
   // Folded away until tapped, because it rarely changes.
