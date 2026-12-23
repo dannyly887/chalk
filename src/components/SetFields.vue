@@ -41,12 +41,3 @@ const typed = (f: Field) => (props.field === f ? props.draft : null)
     {{ typed('reps') ?? entry.reps }}
   </button>
 </template>
-<style scoped>
-.cell {
-  flex: 1; min-width: 44px; min-height: var(--tap); display: flex; align-items: center; justify-content: center; gap: 6px;
-  font-weight: 600; font-size: var(--t4); border-radius: var(--r); white-space: nowrap;
-}
-.cell small { font-weight: 500; font-size: var(--t2); color: var(--muted); }
-.cell[aria-pressed='true'] { background: var(--raised); box-shadow: inset 0 0 0 2px var(--ink); }
-.cell:focus-visible { outline-offset: -3px; }
-</style>

@@ -130,9 +130,9 @@ p .link { padding: 0; }
   .btn.main:not(:disabled):hover { filter: brightness(1.08); }
 }
 
-/* One of several, used for every either/or choice. */
 /* A set that beat everything before it. */
 .pr { font: 700 var(--t2)/1.2 var(--text); color: var(--done); }
+/* One of several, used for every either/or choice. */
 .segments { display: flex; gap: 2px; }
 .segments button { flex: 1; min-height: var(--tap); padding: 0 6px; font-weight: 600; background: var(--raised); color: var(--ink); }
 .segments button:first-child { border-radius: var(--r) 0 0 var(--r); }
@@ -154,6 +154,15 @@ p .link { padding: 0; }
 .rows > * + * { border-top: 1px solid var(--line); }
 .rows > :focus-visible { outline-offset: -3px; }
 .rows .grow > span { display: block; }
+
+/* A number tapped to change it with the number pad. */
+.cell {
+  flex: 1; min-width: 44px; min-height: var(--tap); display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-weight: 600; font-size: var(--t4); border-radius: var(--r); white-space: nowrap;
+}
+.cell small { font-weight: 500; font-size: var(--t2); color: var(--muted); }
+.cell[aria-pressed='true'] { background: var(--raised); box-shadow: inset 0 0 0 2px var(--ink); }
+.cell:focus-visible { outline-offset: -3px; }
 
 /* Fields */
 .field { display: grid; gap: var(--s1); font-weight: 500; }
