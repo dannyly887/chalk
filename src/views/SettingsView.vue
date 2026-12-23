@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { backupText, importData, markExported, save, remove, setUnit, state, toast, unit } from '../store'
+import { importData, markExported, save, remove, setUnit, state, toast, unit } from '../store'
+import { backupFile, exportBackup } from '../backupFile'
 import { parseBackup, type Backup } from '../lib/backup'
-import { ago, cap, dayKey, plural } from '../lib/format'
+import { ago, cap, plural } from '../lib/format'
 import { uuid } from '../lib/ids'
 import { CENTR_3, SELECTTECH_552 } from '../lib/seed'
 import { EQUIPMENT, type Equipment, type Gym } from '../types'
@@ -19,23 +20,10 @@ const STEPS = computed(() => (unit.value === 'lb' ? [2.5, 5, 10] : [1, 2.5, 5]).
 const units = computed({ get: () => unit.value, set: setUnit })
 
 // Backup
-const fileName = () => `chalk-backup-${dayKey(Date.now())}.json`
-const makeFile = async () => new File([await backupText()], fileName(), { type: 'application/json' })
 const canShare = ref(false)
 onMounted(() => { try { canShare.value = !!navigator.canShare?.({ files: [new File(['{}'], 'a.json', { type: 'application/json' })] }) } catch { /* no sharing */ } })
-async function exportFile() {
-  const file = await makeFile()
-  const url = URL.createObjectURL(file)
-  const a = Object.assign(document.createElement('a'), { href: url, download: file.name })
-  document.body.append(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60000)
-  await markExported()
-  toast(`Exported ${file.name}.`)
-}
 async function shareFile() {
-  try { await navigator.share({ files: [await makeFile()] }); await markExported() } catch (e) { if ((e as Error).name !== 'AbortError') toast('Sharing failed. Use Export instead.') }
+  try { await navigator.share({ files: [await backupFile()] }); await markExported() } catch (e) { if ((e as Error).name !== 'AbortError') toast('Sharing failed. Use Export instead.') }
 }
 const incoming = ref<Backup | null>(null)
 const problem = ref('')
@@ -139,8 +127,9 @@ const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
 
     <h2>Backup</h2>
     <p>Your data lives only on this phone. {{ state.lastExportAt ? `Last exported ${ago(state.lastExportAt)}.` : 'You haven’t exported a backup yet.' }}</p>
+    <p v-if="state.active">Your workout in progress isn’t included until you finish it.</p>
     <div class="pair">
-      <button class="btn" @click="exportFile">Export JSON</button>
+      <button class="btn" @click="exportBackup">Export JSON</button>
       <label class="btn file">Import JSON<input type="file" accept="application/json,.json" @change="choose" /></label>
     </div>
     <button v-if="canShare" class="btn line" @click="shareFile">Share backup</button>

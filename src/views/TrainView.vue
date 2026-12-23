@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { exercise, exerciseName, gym, gymHas, nextRoutine, save, spec, state, unit } from '../store'
+import { exercise, exerciseName, gym, gymHas, nextRoutine, notBackedUp, save, spec, state, unit } from '../store'
+import { exportBackup } from '../backupFile'
 import { ago, plural } from '../lib/format'
 import { uuid } from '../lib/ids'
 import { starterRoutines } from '../lib/seed'
@@ -57,6 +58,7 @@ async function restore() { for (const r of starterRoutines()) await save('routin
       <p>Build your own, or bring back the push, pull, legs, upper, lower split.</p>
       <button class="btn line" @click="restore">Bring back the split</button>
     </div>
+    <p v-if="notBackedUp >= 5" class="remind"><span>{{ notBackedUp }} workouts not backed up yet. They are only on this phone.</span><button @click="exportBackup">Back up</button></p>
     <button class="btn line" @click="create"><Icon name="plus" />New routine</button>
   </main>
   <div class="cta">
@@ -89,5 +91,7 @@ async function restore() { for (const r of starterRoutines()) await save('routin
 .routine-name small { font: 600 13px/1 Barlow, sans-serif; background: var(--act); color: var(--act-ink); border-radius: 6px; padding: 4px 7px; }
 .clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .warn { color: var(--danger); }
+.remind { display: flex; align-items: center; gap: 8px; font-weight: 500; } .remind span { flex: 1; }
+.remind button { min-height: 48px; padding: 0 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .cta:empty { padding: 0; }
 </style>

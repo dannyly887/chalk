@@ -201,6 +201,8 @@ export async function markExported() {
   state.lastExportAt = Date.now()
   await guard(storage.setLocal('lastExportAt', state.lastExportAt))
 }
+/** Workouts that would be lost with the phone. */
+export const notBackedUp = computed(() => state.workouts.filter((w) => (w.finishedAt ?? 0) > (state.lastExportAt ?? 0)).length)
 export async function importData(data: Data, mode: 'merge' | 'replace'): Promise<boolean> {
   if ((await guard(storage.importData(data, mode).then(() => true))) === null) return false
   await reload()
