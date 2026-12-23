@@ -224,7 +224,11 @@ function removeItem() {
 
 const note = ref('')
 function openNote() { note.value = ex.value?.note ?? ''; panel.value = 'note' }
-function saveNote() { if (ex.value) void save('exercises', { ...ex.value, note: note.value.trim() }); panel.value = null }
+function saveNote() {
+  const text = note.value.trim()
+  if (ex.value && text !== ex.value.note) void save('exercises', { ...ex.value, note: text })
+  panel.value = null
+}
 
 const saving = ref(false)
 const saveFailed = ref(false)
@@ -497,7 +501,7 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
       <button class="btn line danger" @click="dropSet"><Icon name="trash" />Remove set</button>
     </Sheet>
 
-    <Sheet v-if="panel === 'note'" title="Exercise note" @close="panel = null">
+    <Sheet v-if="panel === 'note'" title="Exercise note" @close="saveNote">
       <label class="field">Shown every time you do {{ exerciseName(item!.exerciseId) }}<textarea
         v-model="note"
         rows="4"

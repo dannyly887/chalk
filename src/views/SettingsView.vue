@@ -65,7 +65,23 @@ async function bringIn(mode: 'merge' | 'replace') {
 const g = ref<Gym | null>(null)
 const real = ref(false)
 const blank = (): Gym => ({ id: uuid(), name: '', equipment: [...EQUIPMENT], dumbbells: null, stack: null, updatedAt: 0, deleted: false })
-function openGym(x: Gym | null) { g.value = reactive(JSON.parse(JSON.stringify(x ?? blank()))); real.value = !!x }
+let unfinished: Gym | null = null
+let was = ''
+function openGym(x: Gym | null) {
+  was = JSON.stringify(x ?? unfinished ?? blank())
+  g.value = reactive(JSON.parse(was))
+  real.value = !!x
+}
+// Closing the sheet keeps what you changed: edits are saved, and a new gym waits for next time.
+function closeGym() {
+  const now = JSON.stringify(g.value)
+  if (now === was) g.value = null
+  else if (!real.value) { unfinished = JSON.parse(now); g.value = null } else {
+    const before: Gym = JSON.parse(was)
+    void saveGym()
+    toast(`Saved changes to ${before.name}.`, 'Undo', () => void save('gyms', before))
+  }
+}
 const flip = (e: Equipment) => { g.value!.equipment = g.value!.equipment.includes(e) ? g.value!.equipment.filter((x) => x !== e) : [...g.value!.equipment, e] }
 const dumbbells = computed({
   get: () => g.value!.dumbbells?.weights.join(', ') ?? '',
@@ -77,6 +93,7 @@ const dumbbells = computed({
 async function saveGym() {
   const x = g.value!
   x.name = x.name.trim() || 'Gym'
+  unfinished = null
   g.value = null
   await save('gyms', JSON.parse(JSON.stringify(x)))
 }
@@ -141,7 +158,7 @@ const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
     </template>
   </Sheet>
 
-  <Sheet v-if="g" :title="real ? 'Edit gym' : 'New gym'" @close="g = null">
+  <Sheet v-if="g" :title="real ? 'Edit gym' : 'New gym'" @close="closeGym">
     <label class="field">Name<input v-model="g.name" maxlength="40" autocomplete="off" /></label>
     <div class="rows">
       <label v-for="e in EQUIPMENT.filter((x) => x !== 'bodyweight')" :key="e"><span class="grow">{{ cap(e) }}</span><input

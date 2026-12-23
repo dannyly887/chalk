@@ -1,26 +1,43 @@
+<script lang="ts">
+/** A new exercise that was closed before saving, offered again next time. */
+let unfinished: Exercise | null = null
+</script>
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { onBeforeUnmount, reactive } from 'vue'
 import { EQUIPMENT, MUSCLES, type Exercise, type Muscle } from '../types'
-import { save } from '../store'
+import { save, toast } from '../store'
 import { cap } from '../lib/format'
 import { uuid } from '../lib/ids'
 import { defaultStack } from '../lib/seed'
 
 const props = defineProps<{ exercise?: Exercise; name?: string; muscle?: Muscle | null }>()
 const emit = defineEmits<{ saved: [Exercise] }>()
+const kept = !props.exercise && unfinished && (!props.name || props.name === unfinished.name) ? unfinished : null
 const draft = reactive<Exercise>(
-  props.exercise
-    ? { ...props.exercise }
+  props.exercise || kept
+    ? { ...(props.exercise ?? kept!) }
     : { id: uuid(), name: props.name ?? '', muscle: props.muscle ?? 'chest', equipment: 'dumbbell', unilateral: false, note: '', stack: null, updatedAt: 0, deleted: false },
 )
+let done = false
 async function submit() {
   draft.name = draft.name.trim()
   if (!draft.name) return
+  done = true
+  unfinished = null
   // New cable and Smith exercises start with plate entry; moving off those drops it.
   if (!props.exercise || props.exercise.equipment !== draft.equipment) draft.stack = defaultStack(draft.name, draft.equipment)
   await save('exercises', { ...draft })
   emit('saved', { ...draft })
 }
+// Closing the sheet keeps what you typed: edits are saved, and a new exercise waits here.
+onBeforeUnmount(() => {
+  if (done) return
+  const was = props.exercise
+  if (!was) { if (draft.name.trim()) unfinished = { ...draft }; return }
+  if (!draft.name.trim() || JSON.stringify(draft) === JSON.stringify(was)) return
+  void submit()
+  toast(`Saved changes to ${draft.name}.`, 'Undo', () => void save('exercises', { ...was }))
+})
 </script>
 <template>
   <form class="stack" @submit.prevent="submit">
