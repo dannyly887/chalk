@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Workout } from '../src/types'
+import type { Routine, Workout } from '../src/types'
 import { activeWorkout, addWorkouts, cell, loggedSets, logSet, open, pastWorkout, set, start, table } from './helpers'
 
 test('start a workout, log sets, reload midway, finish', async ({ page }) => {
@@ -147,4 +147,26 @@ test('the numbered strip jumps to any exercise and shows what is done', async ({
   await expect(page.getByRole('heading', { name: 'Dumbbell Lateral Raise' })).toBeVisible()
   await strip.getByRole('button', { name: '1. Smith Incline Press, 1 of 2 sets' }).click()
   await expect(page.getByRole('button', { name: 'Log set 2' })).toBeVisible()
+})
+
+test('keeps today’s extra set in the routine only when asked, and can undo it', async ({ page }) => {
+  await page.goto('/')
+  const sets = async () => (await table<Routine>(page, 'routines')).find((r) => r.name === 'Push')?.items[0].sets
+  const run = async (keep: boolean) => {
+    await start(page, 'Push')
+    await page.getByRole('button', { name: 'Set', exact: true }).click()
+    for (const n of [1, 2, 3]) await logSet(page, `Log set ${n}`)
+    await page.getByRole('button', { name: 'Finish' }).first().click()
+    await expect(page.getByRole('dialog')).toContainText('1 extra set, saved to Push')
+    await expect(page.getByRole('dialog')).toContainText('Chest3 sets')
+    if (keep) await page.getByRole('checkbox', { name: /Keep today/ }).check()
+    await page.getByRole('button', { name: 'Save workout' }).click()
+    await expect(page.getByText('Workout saved.')).toBeVisible()
+  }
+  await run(false)
+  expect(await sets()).toBe(2)
+  await run(true)
+  await expect.poll(sets).toBe(3)
+  await page.getByRole('button', { name: 'Undo update' }).click()
+  await expect.poll(sets).toBe(2)
 })
