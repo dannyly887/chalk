@@ -6,7 +6,10 @@ import { clock } from '../lib/format'
 
 defineProps<{ compact?: boolean }>()
 const part = computed(() => (state.rest && restLeft.value !== null ? Math.max(0, Math.min(1, restLeft.value / state.rest.total)) : 0))
-const text = computed(() => (restDone.value ? `+${clock(-restLeft.value!)}` : clock(Math.ceil(restLeft.value ?? 0))))
+const text = computed(() => {
+  const left = restLeft.value ?? 0
+  return restDone.value ? `+${clock(-left)}` : clock(Math.ceil(left))
+})
 </script>
 <template>
   <span v-if="compact" class="rest-mini">{{ restDone ? 'Rest over' : 'Rest' }} {{ text }}</span>
@@ -27,8 +30,14 @@ const text = computed(() => (restDone.value ? `+${clock(-restLeft.value!)}` : cl
   </div>
 </template>
 <style scoped>
-.rest { position: relative; display: flex; align-items: center; min-height: var(--tap); overflow: hidden; isolation: isolate; border-radius: var(--r); }
-.rest-fill { position: absolute; inset: 0; background: var(--press); transform-origin: left; z-index: -1; transition: transform .25s linear; }
+.rest {
+  position: relative; display: flex; align-items: center; min-height: var(--tap); overflow: hidden; isolation: isolate;
+  border-radius: var(--r);
+}
+.rest-fill {
+  position: absolute; inset: 0; background: var(--press); transform-origin: left; z-index: -1;
+  transition: transform .25s linear;
+}
 .rest-text { flex: 1; padding-left: var(--s3); font-weight: 500; white-space: nowrap; }
 .rest-text b { font: 700 var(--t5)/1 var(--cond); font-variant-numeric: tabular-nums; margin-right: var(--s1); }
 .rest button { min-height: var(--tap); min-width: 56px; font-weight: 600; font-variant-numeric: tabular-nums; }

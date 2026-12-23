@@ -1,4 +1,7 @@
-import { EQUIPMENT, type Equipment, type Exercise, type Gym, type StackSetup, type StackSpec, type Muscle, type Routine, type RoutineItem, type Unit } from '../types'
+import {
+  EQUIPMENT, type Equipment, type Exercise, type Gym, type StackSetup, type StackSpec, type Muscle, type Routine,
+  type RoutineItem, type Unit,
+} from '../types'
 import { namedUuid } from './ids'
 
 // [name, muscle, equipment, logs left and right separately, note]
@@ -78,7 +81,8 @@ export const defaultStack = (name: string, equipment: Equipment): StackSetup | n
   equipment === 'smith' ? { ratio: 2, handles: 2 } : equipment === 'cable' ? { ratio: 2, handles: BOTH.includes(name) ? 2 : 1 } : null
 
 const ONE_DUMBBELL = new Set([
-  'Overhead Dumbbell Extension', 'Dumbbell Goblet Squat', 'Single-Leg Dumbbell RDL', 'Single-Leg Dumbbell Calf Raise', 'Decline Dumbbell Sit-Up',
+  'Overhead Dumbbell Extension', 'Dumbbell Goblet Squat',
+  'Single-Leg Dumbbell RDL', 'Single-Leg Dumbbell Calf Raise', 'Decline Dumbbell Sit-Up',
 ].map(exerciseId))
 export const dumbbellsFor = (e: Exercise): 1 | 2 => e.dumbbells ?? (ONE_DUMBBELL.has(e.id) ? 1 : 2)
 

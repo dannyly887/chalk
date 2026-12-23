@@ -47,13 +47,21 @@ const sidesMatch: Check = (v, at) => {
   if (!['both', 'left', 'right', 'left,right', 'right,left'].includes(sides)) fail(at, 'one entry for both sides, or left and right')
 }
 const entries: Check = (v, at) => {
-  listOf(shape({ side: oneOf(['both', 'left', 'right']), weight: num, unit, stack: orNull(use), reps: whole, rir: orNull(num), doneAt: num }))(v, at)
+  listOf(shape({
+    side: oneOf(['both', 'left', 'right']), weight: num, unit, stack: orNull(use), reps: whole, rir: orNull(num), doneAt: num,
+  }))(v, at)
   sidesMatch(v, at)
 }
 const row = { id, updatedAt: num, deleted: bool }
 const ROWS: Record<keyof Data, Check> = {
-  exercises: shape({ ...row, name: str, muscle: oneOf(MUSCLES), equipment: oneOf(EQUIPMENT), unilateral: bool, note: str, stack: orNull(setup), dumbbells: optional(two) }),
-  routines: shape({ ...row, name: str, position: num, alternateOf: orNull(id), items: listOf(shape({ id, exerciseId: id, restSec: whole, ...target })) }),
+  exercises: shape({
+    ...row, name: str, muscle: oneOf(MUSCLES), equipment: oneOf(EQUIPMENT), unilateral: bool, note: str,
+    stack: orNull(setup), dumbbells: optional(two),
+  }),
+  routines: shape({
+    ...row, name: str, position: num, alternateOf: orNull(id),
+    items: listOf(shape({ id, exerciseId: id, restSec: whole, ...target })),
+  }),
   workouts: shape({
     ...row, routineId: orNull(id), name: str, gymId: orNull(id), startedAt: num, finishedAt: num, note: str,
     items: listOf(shape({
@@ -61,7 +69,11 @@ const ROWS: Record<keyof Data, Check> = {
       groups: listOf(shape({ id, kind: oneOf(['work', 'warmup', 'drop', 'failure']), entries })),
     })),
   }),
-  gyms: shape({ ...row, name: str, equipment: listOf(oneOf(EQUIPMENT)), dumbbells: orNull(shape({ unit, weights: listOf(positive) })), stack: orNull(shape({ unit, perPlate: positive, plates: count, addon: num })) }),
+  gyms: shape({
+    ...row, name: str, equipment: listOf(oneOf(EQUIPMENT)),
+    dumbbells: orNull(shape({ unit, weights: listOf(positive) })),
+    stack: orNull(shape({ unit, perPlate: positive, plates: count, addon: num })),
+  }),
   bodyweights: shape({ ...row, day, weight: num, unit }),
   settings: shape({
     ...row, unit, step: shape({ lb: positive, kg: positive }), restSec: whole, restBetweenSides: bool, sound: bool, vibrate: bool,

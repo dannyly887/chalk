@@ -27,7 +27,9 @@ function entryFor(side: Side, from: SetGroup | undefined, target: Target, unit: 
     src ??= [...from.entries].sort((a, b) => convert(a.weight, a.unit, 'kg') - convert(b.weight, b.unit, 'kg'))[0]
   }
   const old: Load = src ?? { weight: target.weight, unit: target.unit, stack: null }
-  const load = !rig ? toPlain(old, unit) : old.stack ? stackLoad({ ...old.stack, plates: Math.min(old.stack.plates, rig.spec.plates) }, rig.spec) : toStack(old.weight, old.unit, rig.setup, rig.spec)
+  let load = toPlain(old, unit)
+  if (rig && old.stack) load = stackLoad({ ...old.stack, plates: Math.min(old.stack.plates, rig.spec.plates) }, rig.spec)
+  else if (rig) load = toStack(old.weight, old.unit, rig.setup, rig.spec)
   return {
     side,
     ...load,
@@ -37,7 +39,14 @@ function entryFor(side: Side, from: SetGroup | undefined, target: Target, unit: 
   }
 }
 
-const newGroup = (kind: SetGroup['kind'], from: SetGroup | undefined, target: Target, unilateral: boolean, unit: Unit, rig: Rig | null): SetGroup => ({
+const newGroup = (
+  kind: SetGroup['kind'],
+  from: SetGroup | undefined,
+  target: Target,
+  unilateral: boolean,
+  unit: Unit,
+  rig: Rig | null,
+): SetGroup => ({
   id: uuid(),
   kind,
   entries: (unilateral ? (['left', 'right'] as Side[]) : (['both'] as Side[])).map((s) => entryFor(s, from, target, unit, rig)),
@@ -64,7 +73,15 @@ export function buildGroups(target: Target, unilateral: boolean, last: WorkoutIt
   return out
 }
 
-export function buildItem(ex: Exercise, target: Target, restSec: number, workouts: Workout[], unit: Unit, swappedFrom: string | null = null, spec: StackSpec | null = null): WorkoutItem {
+export function buildItem(
+  ex: Exercise,
+  target: Target,
+  restSec: number,
+  workouts: Workout[],
+  unit: Unit,
+  swappedFrom: string | null = null,
+  spec: StackSpec | null = null,
+): WorkoutItem {
   return {
     id: uuid(),
     exerciseId: ex.id,
@@ -75,7 +92,15 @@ export function buildItem(ex: Exercise, target: Target, restSec: number, workout
   }
 }
 
-export function startWorkout(routine: Routine | null, exercises: Exercise[], workouts: Workout[], unit: Unit, gymId: string | null, spec: StackSpec | null = null, now = Date.now()): Workout {
+export function startWorkout(
+  routine: Routine | null,
+  exercises: Exercise[],
+  workouts: Workout[],
+  unit: Unit,
+  gymId: string | null,
+  spec: StackSpec | null = null,
+  now = Date.now(),
+): Workout {
   const byId = new Map(exercises.map((e) => [e.id, e]))
   return {
     id: uuid(),
@@ -157,7 +182,14 @@ export function setSides(item: WorkoutItem, unilateral: boolean) {
   }
 }
 
-export function addSet(item: WorkoutItem, unilateral: boolean, unit: Unit, loads: Loader, kind: 'work' | 'warmup' = 'work', rig: Rig | null = null): SetGroup {
+export function addSet(
+  item: WorkoutItem,
+  unilateral: boolean,
+  unit: Unit,
+  loads: Loader,
+  kind: 'work' | 'warmup' = 'work',
+  rig: Rig | null = null,
+): SetGroup {
   if (kind === 'work') {
     const from = item.groups.filter((g) => g.kind !== 'warmup').at(-1)
     const g = newGroup('work', from, item.target, unilateral, unit, rig)
@@ -167,8 +199,10 @@ export function addSet(item: WorkoutItem, unilateral: boolean, unit: Unit, loads
   const work = item.groups.find((g) => g.kind !== 'warmup')
   const g = newGroup('warmup', work, item.target, unilateral, unit, rig)
   for (const e of g.entries) {
-    if (e.stack && rig) Object.assign(e, stackLoad({ ...e.stack, plates: Math.max(1, Math.round(e.stack.plates / 2)), addon: false }, rig.spec))
-    else e.weight = loads.snap(e.weight * 0.5)
+    if (e.stack && rig) {
+      const plates = Math.max(1, Math.round(e.stack.plates / 2))
+      Object.assign(e, stackLoad({ ...e.stack, plates, addon: false }, rig.spec))
+    } else e.weight = loads.snap(e.weight * 0.5)
   }
   const at = item.groups.findIndex((x) => !hasDone(x) && x.kind !== 'warmup')
   item.groups.splice(at < 0 ? item.groups.length : at, 0, g)
@@ -179,7 +213,14 @@ export function addSet(item: WorkoutItem, unilateral: boolean, unit: Unit, loads
  * Replace an exercise. Sets already logged stay with the original,
  * and the new exercise takes over what is left.
  */
-export function swapItem(w: Workout, itemId: string, ex: Exercise, workouts: Workout[], unit: Unit, spec: StackSpec | null = null): WorkoutItem | null {
+export function swapItem(
+  w: Workout,
+  itemId: string,
+  ex: Exercise,
+  workouts: Workout[],
+  unit: Unit,
+  spec: StackSpec | null = null,
+): WorkoutItem | null {
   const at = w.items.findIndex((i) => i.id === itemId)
   if (at < 0) return null
   const old = w.items[at]
@@ -199,7 +240,14 @@ export function swapItem(w: Workout, itemId: string, ex: Exercise, workouts: Wor
 }
 
 /** Change to a different routine mid-workout, keeping everything already logged. */
-export function swapRoutine(w: Workout, routine: Routine, exercises: Exercise[], workouts: Workout[], unit: Unit, spec: StackSpec | null = null) {
+export function swapRoutine(
+  w: Workout,
+  routine: Routine,
+  exercises: Exercise[],
+  workouts: Workout[],
+  unit: Unit,
+  spec: StackSpec | null = null,
+) {
   const kept = logged(w).items
   const keptIds = new Set(kept.map((i) => i.exerciseId))
   const fresh = startWorkout(routine, exercises, workouts, unit, w.gymId, spec)
@@ -253,7 +301,15 @@ export interface Suggestion {
  * Double progression. Every working set at the top of the range: add weight.
  * Otherwise: one more rep. Less in reserve than planned: repeat it first.
  */
-export function suggest(last: WorkoutItem | null, target: Target, ex: Exercise, loads: Loader, unit: Unit, spec: StackSpec | null = null, todo?: SetGroup[]): Suggestion | null {
+export function suggest(
+  last: WorkoutItem | null,
+  target: Target,
+  ex: Exercise,
+  loads: Loader,
+  unit: Unit,
+  spec: StackSpec | null = null,
+  todo?: SetGroup[],
+): Suggestion | null {
   const work = last?.groups.filter(isWork) ?? []
   if (!work.length) return null
   const entries = work.flatMap((g) => g.entries)
@@ -271,7 +327,8 @@ export function suggest(last: WorkoutItem | null, target: Target, ex: Exercise, 
   const to = nextLoad(from, loads, spec)
   if (to.weight <= from.weight) return { kind: 'reps', open: true, text: 'Already at the heaviest setting. One more rep' }
   const what = `${to.stack ? `plate ${to.stack.plates}, ` : ''}${fmt(convert(to.weight, to.unit, unit), 1)} ${unit}`
-  return { kind: 'weight', text: `${now.every((l) => sameLoad(l, from)) ? `Go up to ${what}` : 'Go up one step'}, back to ${target.repsMin} ${target.repsMin === 1 ? 'rep' : 'reps'}` }
+  const step = now.every((l) => sameLoad(l, from)) ? `Go up to ${what}` : 'Go up one step'
+  return { kind: 'weight', text: `${step}, back to ${target.repsMin} ${target.repsMin === 1 ? 'rep' : 'reps'}` }
 }
 
 export function applySuggestion(item: WorkoutItem, s: Suggestion, loads: Loader, spec: StackSpec | null = null) {

@@ -83,7 +83,10 @@ dd { margin: 0; }
 /* Read out, but not shown. */
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* A plain text action: links, and buttons that aren't the main thing to do. */
-.link { min-height: var(--tap); min-width: var(--tap); padding: 0 var(--s2); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.link {
+  min-height: var(--tap); min-width: var(--tap); padding: 0 var(--s2); font-weight: 600; text-decoration: underline;
+  text-underline-offset: 3px;
+}
 p .link { padding: 0; }
 
 /* Screens */
@@ -128,7 +131,10 @@ p .link { padding: 0; }
 .segments button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
 .chips { display: flex; gap: var(--s2); overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--s4)); padding: 0 var(--s4); }
 .chips::-webkit-scrollbar { display: none; }
-.chip { min-height: var(--tap); padding: 0 var(--s3); border-radius: var(--r); background: var(--raised); font-weight: 500; white-space: nowrap; flex: none; }
+.chip {
+  min-height: var(--tap); padding: 0 var(--s3); border-radius: var(--r); background: var(--raised); font-weight: 500;
+  white-space: nowrap; flex: none;
+}
 .chip[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
 
 /* Lists: lines between rows, no boxes around them. */
@@ -148,7 +154,8 @@ p .link { padding: 0; }
 }
 textarea { resize: vertical; }
 .switch {
-  appearance: none; width: 52px; height: 32px; border-radius: 16px; background: var(--press); position: relative; flex: none; cursor: pointer;
+  appearance: none; width: 52px; height: 32px; border-radius: 16px; background: var(--press); position: relative;
+  flex: none; cursor: pointer;
 }
 .switch::after {
   content: ''; position: absolute; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); top: 3px; left: 3px;
@@ -187,14 +194,18 @@ textarea { resize: vertical; }
 }
 .tabs a.on { color: var(--ink); border-color: var(--act); }
 .tabs a:focus-visible, .resume:focus-visible { outline-offset: -3px; }
-.resume { display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: 0 var(--s4); background: var(--act); color: var(--act-ink); font-weight: 600; }
+.resume {
+  display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: 0 var(--s4); background: var(--act);
+  color: var(--act-ink); font-weight: 600;
+}
 .resume-name { flex: 1; min-width: 0; font: 700 var(--t4)/1 var(--cond); }
 
 /* Messages sit just above the screen's bottom buttons, whose height is --dock-h. */
 .toasts { position: relative; z-index: 5; height: 0; flex: none; }
 .toast {
   position: absolute; left: var(--s3); right: var(--s3); bottom: calc(var(--dock-h, 0px) + var(--s2)); min-height: var(--tap);
-  background: var(--ink); color: var(--bg); border-radius: var(--r); padding-left: var(--s4); display: flex; align-items: center; font-weight: 500;
+  background: var(--ink); color: var(--bg); border-radius: var(--r); padding-left: var(--s4); display: flex;
+  align-items: center; font-weight: 500;
 }
 .toast span { flex: 1; padding: var(--s2) 0; }
 .toast button { min-height: var(--tap); padding: 0 var(--s3); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }

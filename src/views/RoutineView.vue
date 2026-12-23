@@ -42,39 +42,59 @@ const hide = () => { if (document.visibilityState === 'hidden') flush() }
 document.addEventListener('visibilitychange', hide)
 onBeforeUnmount(() => { flush(); document.removeEventListener('visibilitychange', hide) })
 
+const RIR = [{ value: null, label: 'Off' }, ...[0, 1, 2, 3].map((n) => ({ value: n, label: String(n) }))]
+const plan = (i: RoutineItem) => [
+  `${i.sets} × ${repRange(i)}`,
+  i.weight && `${showWeight(i.weight, i.unit, unit.value)} ${unit.value}`,
+  `rest ${clock(i.restSec)}`,
+  exercise(i.exerciseId)?.unilateral && 'left and right',
+].filter(Boolean).join(', ')
+
 function add(ids: string[]) {
   adding.value = false
   for (const exerciseId of ids)
-    routine.value!.items.push({ id: uuid(), exerciseId, ...newTarget(unit.value), restSec: state.settings.restSec })
+    routine.value?.items.push({ id: uuid(), exerciseId, ...newTarget(unit.value), restSec: state.settings.restSec })
 }
 function move(i: RoutineItem, by: number) {
-  const items = routine.value!.items
+  const items = routine.value?.items ?? []
   const at = items.indexOf(i)
   if (!items[at + by]) return
   items.splice(at, 1)
   items.splice(at + by, 0, i)
 }
 function drop(i: RoutineItem) {
-  const items = routine.value!.items
+  const items = routine.value?.items ?? []
   const at = items.indexOf(i)
   open.value = null
   items.splice(at, 1)
   toast(`Removed ${exerciseName(i.exerciseId)}.`, 'Undo', () => routine.value?.items.splice(at, 0, i))
 }
 function swap(id: string) {
-  Object.assign(item.value!, { exerciseId: id, weight: 0, unit: unit.value })
+  if (item.value) Object.assign(item.value, { exerciseId: id, weight: 0, unit: unit.value })
   swapping.value = false
 }
-function setMin(n: number) { item.value!.repsMin = n; if (item.value!.repsMax < n) item.value!.repsMax = n }
-function setMax(n: number) { item.value!.repsMax = n; if (item.value!.repsMin > n) item.value!.repsMin = n }
+function setMin(n: number) {
+  const i = item.value
+  if (i) Object.assign(i, { repsMin: n, repsMax: Math.max(n, i.repsMax) })
+}
+function setMax(n: number) {
+  const i = item.value
+  if (i) Object.assign(i, { repsMin: Math.min(n, i.repsMin), repsMax: n })
+}
 const weight = computed({
-  get: () => convertLoad(item.value!.weight, item.value!.unit, unit.value),
-  set: (n) => { item.value!.weight = n; item.value!.unit = unit.value },
+  get: () => (item.value ? convertLoad(item.value.weight, item.value.unit, unit.value) : 0),
+  set: (n) => { if (item.value) Object.assign(item.value, { weight: n, unit: unit.value }) },
 })
 async function makeB() {
-  const r = routine.value!
+  const r = routine.value
+  if (!r) return
   const b: Routine = {
-    ...JSON.parse(JSON.stringify(r)), id: uuid(), name: `${r.name.replace(/ A$/, '')} B`, position: r.position + 0.5, alternateOf: r.id, updatedAt: 0,
+    ...JSON.parse(JSON.stringify(r)),
+    id: uuid(),
+    name: `${r.name.replace(/ A$/, '')} B`,
+    position: r.position + 0.5,
+    alternateOf: r.id,
+    updatedAt: 0,
   }
   for (const i of b.items) i.id = uuid()
   await save('routines', b)
@@ -104,7 +124,7 @@ async function erase(r: Routine) {
         <button @click="open = i.id">
           <span class="grow">
             <span>{{ exerciseName(i.exerciseId) }}</span>
-            <span class="muted small">{{ i.sets }} × {{ repRange(i) }}<template v-if="i.weight">, {{ showWeight(i.weight, i.unit, unit) }} {{ unit }}</template>, rest {{ clock(i.restSec) }}<template v-if="exercise(i.exerciseId)?.unilateral">, left and right</template></span>
+            <span class="muted small">{{ plan(i) }}</span>
             <span v-if="!gymHas(exercise(i.exerciseId))" class="small error">Not at this gym</span>
           </span>
           <Icon name="right" class="muted" />
@@ -113,13 +133,17 @@ async function erase(r: Routine) {
     </ul>
     <p v-else class="muted">Add the exercises you do on this day. Weights fill in from your last session.</p>
     <p v-if="partner">
-      Takes turns with <RouterLink class="link" :to="`/routine/${partner.id}`">{{ partner.name }}</RouterLink>, so “next up” switches between them.
+      Takes turns with
+      <RouterLink class="link" :to="`/routine/${partner.id}`">{{ partner.name }}</RouterLink>.
+      “Next up” switches between them.
     </p>
     <button v-else-if="routine.items.length" class="btn line" @click="makeB"><Icon name="swap" />Make a B version</button>
     <button class="btn line danger" @click="erase(routine)"><Icon name="trash" />Delete routine</button>
   </main>
   <main v-else class="page"><h1>Routine not found</h1><RouterLink class="btn" to="/">Back to routines</RouterLink></main>
-  <div v-if="routine" v-bottom-bar class="cta"><button class="btn main" @click="adding = true"><Icon name="plus" />Add exercises</button></div>
+  <div v-if="routine" v-bottom-bar class="cta">
+    <button class="btn main" @click="adding = true"><Icon name="plus" />Add exercises</button>
+  </div>
 
   <Sheet v-if="item && !swapping" :title="exerciseName(item.exerciseId)" @close="open = null">
     <div class="stack">
@@ -163,7 +187,7 @@ async function erase(r: Routine) {
     />
     <div class="field">
       Reps to keep in reserve
-      <Segments v-model="item.rir" label="Reps to keep in reserve" :options="[{ value: null, label: 'Off' }, ...[0, 1, 2, 3].map((n) => ({ value: n, label: String(n) }))]" />
+      <Segments v-model="item.rir" label="Reps to keep in reserve" :options="RIR" />
     </div>
     <div class="pair">
       <button class="btn" :disabled="routine?.items[0] === item" @click="move(item, -1)"><Icon name="up" />Earlier</button>
@@ -190,5 +214,8 @@ async function erase(r: Routine) {
 </template>
 <style scoped>
 .flush { padding: 0; }
-.flush > button { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 60px; padding: var(--s2) var(--s4); text-align: left; }
+.flush > button {
+  display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 60px; padding: var(--s2) var(--s4);
+  text-align: left;
+}
 </style>

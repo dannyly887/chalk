@@ -30,23 +30,26 @@ function setMode(setup: StackSetup | null) {
   if (e && stack) reform(e, setup ? toStack(e.weight, e.unit, setup, stack) : toPlain(e, unit.value))
 }
 function apply() {
-  Object.assign(editing.value!.entry, draft.value)
+  if (!w.value || !editing.value) return
+  Object.assign(editing.value.entry, draft.value)
   editing.value = null
-  void save('workouts', w.value!)
+  void save('workouts', w.value)
 }
 async function erase(workout: Workout, text: string) {
   await router.replace('/history')
   await removeWithUndo('workouts', workout, text)
 }
 function dropEntry() {
-  const { item, group, entry } = editing.value!
-  const before: Workout = JSON.parse(JSON.stringify(w.value))
+  const now = w.value
+  if (!now || !editing.value) return
+  const { item, group, entry } = editing.value
+  const before: Workout = JSON.parse(JSON.stringify(now))
   editing.value = null
   group.entries = group.entries.filter((e) => e !== entry)
   item.groups = item.groups.filter((g) => g.entries.length)
-  w.value!.items = w.value!.items.filter((i) => i.groups.length)
-  if (!w.value!.items.length) return void erase(before, 'That was the only set, so the workout was deleted.')
-  void save('workouts', w.value!)
+  now.items = now.items.filter((i) => i.groups.length)
+  if (!now.items.length) return void erase(before, 'That was the only set, so the workout was deleted.')
+  void save('workouts', now)
   toast('Set removed.', 'Undo', () => void save('workouts', before))
 }
 const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
@@ -118,7 +121,10 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
 <style scoped>
 .head { display: flex; align-items: center; min-height: var(--tap); }
 li { padding: 0; min-height: 0; gap: 0; }
-li button { flex: 1; min-height: var(--tap); display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s4); font: 600 var(--t4)/1 var(--cond); }
+li button {
+  flex: 1; min-height: var(--tap); display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s4);
+  font: 600 var(--t4)/1 var(--cond);
+}
 li button + button { border-left: 1px solid var(--line); }
 small { font: 500 var(--t2)/1 var(--text); color: var(--muted); }
 i { font-style: normal; }

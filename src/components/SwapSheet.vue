@@ -20,10 +20,12 @@ const sections = computed(() => {
   const words = (s = '') => s.toLowerCase().split(/[^a-z]+/).filter((x) => x && !gear.has(x))
   const mine = new Set(words(now?.name))
   const today = new Set(state.active?.items.map((i) => i.exerciseId))
-  const rank = (e: Exercise) => (today.has(e.id) ? -1e18 : 0) + words(e.name).filter((x) => mine.has(x)).length * 1e15 + (lastDone.value.get(e.id) ?? 0)
+  const rank = (e: Exercise) =>
+    (today.has(e.id) ? -1e18 : 0) + words(e.name).filter((x) => mine.has(x)).length * 1e15 + (lastDone.value.get(e.id) ?? 0)
+  const alike = liveExercises.value.filter((e) => ok(e) && e.muscle === now?.muscle && !before.has(e.id))
   return [
     { title: 'Swapped before', items: [...before].map(exercise).filter(ok) },
-    { title: 'Same muscle', items: liveExercises.value.filter((e) => ok(e) && e.muscle === now?.muscle && !before.has(e.id)).sort((a, b) => rank(b) - rank(a)) },
+    { title: 'Same muscle', items: alike.sort((a, b) => rank(b) - rank(a)) },
   ]
 })
 </script>

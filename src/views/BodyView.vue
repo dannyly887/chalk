@@ -32,14 +32,18 @@ async function log() {
       <RouterLink class="iconbtn" to="/progress" aria-label="Back to progress"><Icon name="back" /></RouterLink>
       <h1>Body weight</h1>
     </header>
-    <p v-if="!state.bodyweights.length" class="muted">Log your weight below, one entry per day. It’s used for pull-up and dip estimates.</p>
+    <p v-if="!state.bodyweights.length" class="muted">
+      Log your weight below, one entry per day. It’s used for pull-up and dip estimates.
+    </p>
     <template v-else>
       <LineChart :series="series" :unit="unit" label="Body weight" />
       <div class="rows">
         <div v-for="b in [...state.bodyweights].reverse()" :key="b.id">
           <span class="grow">{{ shortDate(dayTime(b.day)) }}</span>
           <b class="num">{{ showWeight(b.weight, b.unit, unit) }} {{ unit }}</b>
-          <button class="iconbtn" :aria-label="`Delete ${shortDate(dayTime(b.day))}`" @click="drop(b)"><Icon name="trash" class="muted" /></button>
+          <button class="iconbtn" :aria-label="`Delete ${shortDate(dayTime(b.day))}`" @click="drop(b)">
+            <Icon name="trash" class="muted" />
+          </button>
         </div>
       </div>
     </template>

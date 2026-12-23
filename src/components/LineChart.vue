@@ -30,7 +30,7 @@ const scale = computed(() => {
   if (hi - lo < hi * 0.01) { lo -= hi * 0.02; hi += hi * 0.02 }
   const raw = (hi - lo) / 3
   const mag = 10 ** Math.floor(Math.log10(raw))
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw)!
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag
   const y0 = Math.max(0, Math.floor(lo / step) * step)
   const y1 = Math.ceil(hi / step) * step
   const ticks: number[] = []
@@ -38,7 +38,7 @@ const scale = computed(() => {
   return { y0, y1, ticks }
 })
 const x = (t: number) => {
-  const [a, b] = [times.value[0], times.value.at(-1)!]
+  const [a, b] = [times.value[0], times.value[times.value.length - 1]]
   const w = width.value - PAD.l - PAD.r
   return PAD.l + (a === b ? w / 2 : ((t - a) / (b - a)) * w)
 }
@@ -47,7 +47,8 @@ const path = (ps: Point[]) => ps.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed
 const read = computed(() => props.series.map((s) => ({ ...s, point: s.points.find((p) => p.t === at.value) })))
 
 function pick(ev: PointerEvent) {
-  const px = ev.clientX - box.value!.getBoundingClientRect().left
+  if (!box.value) return
+  const px = ev.clientX - box.value.getBoundingClientRect().left
   picked.value = times.value.reduce((best, t) => (Math.abs(x(t) - px) < Math.abs(x(best) - px) ? t : best), times.value[0])
 }
 function key(ev: KeyboardEvent) {
@@ -63,7 +64,8 @@ function key(ev: KeyboardEvent) {
     <figcaption aria-live="polite">
       <span class="muted">{{ shortDate(at) }}</span>
       <span v-for="s in read" :key="s.key" class="read">
-        <i v-if="series.length > 1" :style="{ background: s.color }" /><template v-if="series.length > 1">{{ s.name }} </template><b>{{ s.point ? fmt(s.point.v, 1) : 'none' }}</b><template v-if="s.point"> {{ unit }}</template>
+        <template v-if="series.length > 1"><i :style="{ background: s.color }" />{{ s.name }}</template>
+        <b>{{ s.point ? fmt(s.point.v, 1) : 'none' }}</b>{{ s.point ? unit : '' }}
       </span>
     </figcaption>
     <div
@@ -88,7 +90,13 @@ function key(ev: KeyboardEvent) {
           <text :x="PAD.l - 8" :y="y(t) + 4" text-anchor="end">{{ fmt(t, 1) }}</text>
         </g>
         <text v-if="times.length > 1" :x="PAD.l" :y="H - 6">{{ shortDate(times[0]) }}</text>
-        <text :x="times.length > 1 ? width - PAD.r : x(times[0])" :y="H - 6" :text-anchor="times.length > 1 ? 'end' : 'middle'">{{ shortDate(times.at(-1)!) }}</text>
+        <text
+          :x="times.length > 1 ? width - PAD.r : x(times[0])"
+          :y="H - 6"
+          :text-anchor="times.length > 1 ? 'end' : 'middle'"
+        >
+          {{ shortDate(times[times.length - 1]) }}
+        </text>
         <line
           :x1="x(at)"
           :x2="x(at)"

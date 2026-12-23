@@ -49,5 +49,7 @@ export function groupText(g: SetGroup, unit: Unit, ex?: Exercise): string {
 }
 
 /** The small print of a set: "#8+, RIR 2". */
-export const setNote = (e: SetEntry): string =>
-  [e.stack && `#${e.stack.plates}${e.stack.addon ? '+' : ''}`, e.rir !== null && `RIR ${e.rir}${e.rir === 4 ? '+' : ''}`].filter(Boolean).join(', ')
+export const setNote = (e: SetEntry): string => [
+  e.stack && `#${e.stack.plates}${e.stack.addon ? '+' : ''}`,
+  e.rir !== null && `RIR ${e.rir}${e.rir === 4 ? '+' : ''}`,
+].filter(Boolean).join(', ')

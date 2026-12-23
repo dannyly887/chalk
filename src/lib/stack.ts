@@ -10,13 +10,13 @@ export const stackLoad = (u: StackUse, s: StackSpec): Load => ({ weight: stackWe
 /** The pin that comes closest to a weight, with the add-on when that lands nearer. */
 export function toStack(weight: number, unit: Unit, setup: StackSetup, spec: StackSpec): Load {
   const want = convert(weight, unit, spec.unit)
-  let best: Load | null = null
+  let best = stackLoad({ ...setup, plates: 1, addon: false }, spec)
   for (const addon of spec.addon > 0 ? [false, true] : [false])
     for (let plates = 1; plates <= spec.plates; plates++) {
       const l = stackLoad({ ...setup, plates, addon }, spec)
-      if (!best || Math.abs(l.weight - want) < Math.abs(best.weight - want) - 1e-6) best = l
+      if (Math.abs(l.weight - want) < Math.abs(best.weight - want) - 1e-6) best = l
     }
-  return best!
+  return best
 }
 
 /** Back to a plain weight in the current unit. */
@@ -49,5 +49,8 @@ export function nextLoad(l: Load, loads: Loader, spec: StackSpec | null): Load {
   if (l.stack && spec) return stackLoad({ ...l.stack, plates: Math.min(spec.plates, l.stack.plates + 1) }, spec)
   return { weight: loads.add(l.weight), unit: l.unit, stack: null }
 }
-export const sameLoad = (a: Load, b: Load): boolean =>
-  a.weight === b.weight && a.unit === b.unit && JSON.stringify(a.stack && [a.stack.plates, a.stack.ratio, a.stack.handles, a.stack.addon]) === JSON.stringify(b.stack && [b.stack.plates, b.stack.ratio, b.stack.handles, b.stack.addon])
+export function sameLoad(a: Load, b: Load): boolean {
+  const key = ({ weight, unit, stack }: Load) =>
+    JSON.stringify([weight, unit, stack && [stack.plates, stack.ratio, stack.handles, stack.addon]])
+  return key(a) === key(b)
+}

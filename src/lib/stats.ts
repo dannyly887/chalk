@@ -68,20 +68,15 @@ export function recordsFor(exerciseId: string, workouts: Workout[], unit: Unit, 
     const list = all.filter((l) => l.entry.side === side)
     if (!list.length) return []
     const best = (label: string, score: (e: SetEntry) => number, tie: (e: SetEntry) => number): PersonalRecord | null => {
-      let top: Logged | null = null
-      let hi = 0
-      for (const l of list) {
-        const v = score(l.entry)
-        // Equal scores: the better tiebreak wins, then the earlier day, because that is when it was set.
-        if (v <= 0) continue
-        const better = !top || v > hi + 1e-6
-        const same = top && Math.abs(v - hi) <= 1e-6
-        if (better || (same && (tie(l.entry) > tie(top!.entry) || (tie(l.entry) === tie(top!.entry) && l.entry.doneAt! < top!.entry.doneAt!)))) {
-          top = l
-          hi = v
-        }
+      // Equal scores: the better tiebreak wins, then the earlier day, because that is when it was set.
+      const beats = (a: SetEntry, b: SetEntry) => {
+        const ahead = score(a) - score(b)
+        if (Math.abs(ahead) > 1e-6) return ahead > 0
+        return tie(a) === tie(b) ? (a.doneAt ?? 0) < (b.doneAt ?? 0) : tie(a) > tie(b)
       }
-      return top && { label, value: hi, set: top.entry, at: top.workout.startedAt }
+      let top: Logged | undefined
+      for (const l of list) if (score(l.entry) > 0 && (!top || beats(l.entry, top.entry))) top = l
+      return top ? { label, value: score(top.entry), set: top.entry, at: top.workout.startedAt } : null
     }
     const w = (e: SetEntry) => convert(e.weight, e.unit, unit)
     const day = volume.find((s) => s.side === side)?.points.reduce((a, b) => (b.v > a.v ? b : a))
@@ -124,7 +119,13 @@ export type Metric = 'orm' | 'weight' | 'reps' | 'volume'
 export interface Point { t: number; v: number }
 
 /** One point per workout and side. */
-export function seriesFor(exerciseId: string, workouts: Workout[], metric: Metric, unit: Unit, lifter: Lifter): { side: Side; points: Point[] }[] {
+export function seriesFor(
+  exerciseId: string,
+  workouts: Workout[],
+  metric: Metric,
+  unit: Unit,
+  lifter: Lifter,
+): { side: Side; points: Point[] }[] {
   const ex = lifter.exercise(exerciseId)
   const all = entriesOf(exerciseId, workouts, metric === 'volume')
   return SIDES.flatMap((side) => {

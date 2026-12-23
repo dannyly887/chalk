@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { MUSCLES, type Exercise, type Muscle } from '../types'
 import { gym, gymHas, searchExercises } from '../store'
-import { cap } from '../lib/format'
+import { cap, plural } from '../lib/format'
 import Sheet from './Sheet.vue'
 import Icon from './Icon.vue'
 import ExerciseForm from './ExerciseForm.vue'
@@ -16,7 +16,8 @@ const everything = ref(false)
 const creating = ref(false)
 const chosen = ref<string[]>([])
 
-const matches = computed(() => searchExercises(q.value).filter((e) => e.id !== props.exclude && (!muscle.value || e.muscle === muscle.value)))
+const matches = computed(() =>
+  searchExercises(q.value).filter((e) => e.id !== props.exclude && (!muscle.value || e.muscle === muscle.value)))
 const fits = computed(() => matches.value.filter((e) => gymHas(e)))
 const hidden = computed(() => matches.value.length - fits.value.length)
 const lists = computed(() => {
@@ -71,17 +72,22 @@ function created(e: Exercise) {
             :aria-pressed="multi ? chosen.includes(e.id) : undefined"
             @click="tap(e.id)"
           >
-            <span class="grow"><span>{{ e.name }}</span><span class="muted small">{{ cap(e.muscle) }}, {{ e.equipment }}<template v-if="e.unilateral">, left and right</template></span></span>
+            <span class="grow">
+              <span>{{ e.name }}</span>
+              <span class="muted small">{{ cap(e.muscle) }}, {{ e.equipment }}{{ e.unilateral ? ', left and right' : '' }}</span>
+            </span>
             <Icon v-if="multi" :name="chosen.includes(e.id) ? 'check' : 'plus'" :class="{ muted: !chosen.includes(e.id) }" />
           </button>
         </div>
         <p v-else class="muted">No exercise matches at {{ gym?.name ?? 'this gym' }}.</p>
       </section>
-      <button v-if="hidden && !everything && (lists[0]?.title === '' || !lists.length)" class="btn line" @click="everything = true">Show {{ hidden }} that {{ gym?.name }} has no gear for</button>
+      <button v-if="hidden && !everything && (lists[0]?.title === '' || !lists.length)" class="btn line" @click="everything = true">
+        Show {{ hidden }} that {{ gym?.name }} has no gear for
+      </button>
       <button class="btn line" @click="creating = true"><Icon name="plus" />New exercise{{ q.trim() ? `: ${cap(q.trim())}` : '' }}</button>
     </template>
     <template v-if="multi && chosen.length && !creating" #foot>
-      <button class="btn main" @click="emit('pick', chosen)">Add {{ chosen.length }} {{ chosen.length === 1 ? 'exercise' : 'exercises' }}</button>
+      <button class="btn main" @click="emit('pick', chosen)">Add {{ plural(chosen.length, 'exercise') }}</button>
     </template>
   </Sheet>
 </template>

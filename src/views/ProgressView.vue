@@ -55,7 +55,11 @@ const body = computed(() => state.bodyweights.at(-1))
     </div>
     <table>
       <thead>
-        <tr><th>Main muscle</th><th colspan="2">{{ thisWeek ? 'This week' : shortDate(week) }}</th><th>{{ thisWeek ? 'Last week' : 'Week before' }}</th></tr>
+        <tr>
+          <th>Main muscle</th>
+          <th colspan="2">{{ thisWeek ? 'This week' : shortDate(week) }}</th>
+          <th>{{ thisWeek ? 'Last week' : 'Week before' }}</th>
+        </tr>
       </thead>
       <tbody>
         <tr v-for="m in MUSCLES" :key="m">
@@ -71,7 +75,10 @@ const body = computed(() => state.bodyweights.at(-1))
     <h2>Body weight</h2>
     <div class="rows">
       <RouterLink to="/body">
-        <span class="grow"><span class="sr">Body weight, </span>{{ body ? shortDate(dayTime(body.day)) : 'Log your weight and see the trend' }}</span>
+        <span class="grow">
+          <span class="sr">Body weight, </span>
+          {{ body ? shortDate(dayTime(body.day)) : 'Log your weight and see the trend' }}
+        </span>
         <b v-if="body" class="best num">{{ showWeight(body.weight, body.unit, unit) }} {{ unit }}</b>
         <Icon name="right" class="muted" />
       </RouterLink>

@@ -34,6 +34,7 @@ const cursor = ref<Cursor | null>(null)
 const viewing = ref<string | null>(null)
 type Panel = 'swap' | 'list' | 'more' | 'add' | 'finish' | 'kind' | 'note' | 'routine' | 'history'
 const panel = ref<Panel | null>(null)
+const other = computed(() => (unit.value === 'lb' ? 'kg' : 'lb'))
 const kindOf = ref<string | null>(null)
 
 if (!state.active) void router.replace('/')
@@ -69,7 +70,8 @@ const suggestion = computed(() => {
 function select(i: WorkoutItem, g: SetGroup, side: Side) { cursor.value = { itemId: i.id, groupId: g.id, side } }
 function jump(i: WorkoutItem) {
   const g = i.groups.find((x) => !isDone(x))
-  if (g) select(i, g, g.entries.find((e) => e.doneAt === null)!.side)
+  const e = g?.entries.find((x) => x.doneAt === null)
+  if (g && e) select(i, g, e.side)
   else { cursor.value = null; viewing.value = i.id }
   panel.value = null
 }
@@ -81,7 +83,9 @@ const resume = (from?: string | null) => {
 const setName = computed(() => {
   if (!cur.value) return ''
   const { group } = cur.value
-  return group.kind === 'warmup' ? 'warm-up' : group.kind === 'drop' ? 'drop set' : `set ${cur.value.item.groups.filter(isWork).indexOf(group) + 1}`
+  if (group.kind === 'warmup') return 'warm-up'
+  if (group.kind === 'drop') return 'drop set'
+  return `set ${cur.value.item.groups.filter(isWork).indexOf(group) + 1}`
 })
 
 const editor = ref<InstanceType<typeof SetEditor>>()
@@ -105,12 +109,14 @@ function log(both = false) {
   const targets = both ? group.entries.filter((e) => e.doneAt === null) : [entry]
   const undo = targets.map((e) => [e, { ...e }] as [SetEntry, SetEntry])
   for (const e of targets) {
-    Object.assign(e, { weight: entry.weight, unit: entry.unit, stack: entry.stack && { ...entry.stack }, reps: entry.reps, rir: entry.rir, doneAt: Date.now() })
+    const { weight, unit: enteredIn, stack, reps, rir } = entry
+    Object.assign(e, { weight, unit: enteredIn, stack: stack && { ...stack }, reps, rir, doneAt: Date.now() })
     if (group.kind === 'failure') e.rir = 0
   }
   // Only an earlier session can be beaten. In the first one, everything would be a record.
   const known = new Set(entriesOf(i.exerciseId, state.workouts).map((l) => l.entry.side))
-  const record = !isWork(group) ? null : targets.map((e) => (known.has(e.side) ? newRecord(e, before, ex.value, lifter) : null)).find(Boolean)
+  const beaten = isWork(group) ? targets.filter((e) => known.has(e.side)) : []
+  const record = beaten.map((e) => newRecord(e, before, ex.value, lifter)).find(Boolean)
 
   // Rest starts when the set is complete: after both sides, and not when a drop set follows.
   const complete = isDone(group)
@@ -120,7 +126,8 @@ function log(both = false) {
   cursor.value = nextUp(w.value, i.id)
   if (!cursor.value) viewing.value = i.id
   const what = `${load(entry, unit.value, ex.value)} × ${entry.reps}`
-  const upNext = cursor.value && cursor.value.itemId !== i.id ? ` Next: ${exerciseName(find(w.value, cursor.value)!.item.exerciseId)}.` : ''
+  const next = cursor.value && find(w.value, cursor.value)?.item
+  const upNext = next && next !== i ? ` Next: ${exerciseName(next.exerciseId)}.` : ''
   toast(`${record ? `${record}: ${what}.` : `Logged ${what}.`}${upNext}`, 'Undo', () => {
     for (const [e, old] of undo) Object.assign(e, old)
     cursor.value = from
@@ -168,16 +175,18 @@ function swap(id: string, always: boolean) {
   const to = exercise(id)
   panel.value = null
   if (!w.value || !i || !to) return
+  const { routineId } = w.value
   const from = cursor.value
   const items = JSON.stringify(w.value.items)
   const original = i.swappedFrom ?? i.exerciseId
-  const routine = state.routines.find((r) => r.id === w.value!.routineId)
+  const routine = state.routines.find((r) => r.id === routineId)
   const slot = always ? routine?.items.find((x) => x.exerciseId === original || x.exerciseId === i.exerciseId) : undefined
   const slotWas = slot && { ...slot }
   const fresh = swapItem(w.value, i.id, to, state.workouts, unit.value, spec.value)
   if (slot && routine) { Object.assign(slot, { exerciseId: id, weight: 0, unit: unit.value }); void save('routines', routine) }
-  if (fresh) jump(w.value.items.find((x) => x.id === fresh.id)!)
-  toast(`Swapped in ${to.name}${slot ? ` in ${routine!.name} from now on` : ''}.`, 'Undo', () => {
+  const shown = fresh && w.value.items.find((x) => x.id === fresh.id)
+  if (shown) jump(shown)
+  toast(`Swapped in ${to.name}${slot && routine ? ` in ${routine.name} from now on` : ''}.`, 'Undo', () => {
     if (!w.value) return
     w.value.items = JSON.parse(items)
     cursor.value = from
@@ -393,10 +402,10 @@ function setMode(setup: StackSetup | null) {
         :max="900"
       />
       <div class="rows">
-        <button v-if="item" @click="panel = 'note'"><Icon name="note" /><span class="grow">{{ ex?.note ? 'Edit' : 'Add' }} exercise note</span></button>
-        <button v-if="state.routines.length" @click="panel = 'routine'"><Icon name="swap" /><span class="grow">Switch to another routine</span></button>
-        <button @click="setUnit(unit === 'lb' ? 'kg' : 'lb'); panel = null"><Icon name="barbell" /><span class="grow">Show weights in {{ unit === 'lb' ? 'kg' : 'lb' }}</span></button>
-        <button v-if="item" @click="removeItem"><Icon name="trash" /><span class="grow">Remove {{ exerciseName(item.exerciseId) }}</span></button>
+        <button v-if="item" @click="panel = 'note'"><Icon name="note" />{{ ex?.note ? 'Edit' : 'Add' }} exercise note</button>
+        <button v-if="state.routines.length" @click="panel = 'routine'"><Icon name="swap" />Switch to another routine</button>
+        <button @click="setUnit(other); panel = null"><Icon name="barbell" />Show weights in {{ other }}</button>
+        <button v-if="item" @click="removeItem"><Icon name="trash" />Remove {{ exerciseName(item.exerciseId) }}</button>
         <button @click="panel = 'finish'"><Icon name="check" /><span class="grow">Finish workout</span></button>
       </div>
     </Sheet>
@@ -429,13 +438,19 @@ function setMode(setup: StackSetup | null) {
 <style scoped>
 .bar { flex: none; padding: var(--safe-t) var(--s4) var(--s2); border-bottom: 1px solid var(--line); }
 .bar-row { display: flex; align-items: center; gap: var(--s2); margin: 0 calc(-1 * var(--s2)) 0 calc(-1 * var(--s3)); font-weight: 600; }
-.bar h1 button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--tap); text-align: left; font: inherit; }
+.bar h1 button {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--tap);
+  text-align: left; font: inherit;
+}
 .bar h1 .icon { color: var(--muted); }
 .session { padding-top: var(--s3); }
 .note { text-align: left; min-height: var(--tap); color: var(--muted); }
 .flag { display: flex; align-items: center; border-left: 4px solid var(--act); padding-left: var(--s3); font-weight: 500; }
 .flag span { flex: 1; padding: var(--s2) 0; }
-.dock { flex: none; background: var(--bg); border-top: 1px solid var(--muted); padding: var(--s2) var(--s4) var(--safe-b); display: grid; gap: var(--s2); }
+.dock {
+  flex: none; background: var(--bg); border-top: 1px solid var(--muted); padding: var(--s2) var(--s4) var(--safe-b);
+  display: grid; gap: var(--s2);
+}
 .go { display: flex; gap: var(--s2); }
 .acts { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0 calc(-1 * var(--s2)); }
 .acts button {

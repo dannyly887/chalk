@@ -21,7 +21,10 @@ onBeforeUnmount(() => { off(); el.value?.close() })
     @click.self="close"
   >
     <div class="sheet-in">
-      <header class="sheet-head"><h2>{{ title }}</h2><button class="iconbtn" aria-label="Close" @click="close"><Icon name="close" /></button></header>
+      <header class="sheet-head">
+        <h2>{{ title }}</h2>
+        <button class="iconbtn" aria-label="Close" @click="close"><Icon name="close" /></button>
+      </header>
       <div class="sheet-body"><slot /></div>
       <footer v-if="$slots.foot" class="sheet-foot"><slot name="foot" /></footer>
     </div>

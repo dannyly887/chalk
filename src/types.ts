@@ -4,7 +4,9 @@ export type Unit = 'lb' | 'kg'
 export type Side = 'both' | 'left' | 'right'
 export type SetKind = 'work' | 'warmup' | 'drop' | 'failure'
 
-export const MUSCLES = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'adductors', 'calves', 'core'] as const
+export const MUSCLES = [
+  'chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'adductors', 'calves', 'core',
+] as const
 export type Muscle = (typeof MUSCLES)[number]
 
 export const EQUIPMENT = ['barbell', 'smith', 'dumbbell', 'machine', 'cable', 'kettlebell', 'band', 'bodyweight'] as const

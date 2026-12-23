@@ -14,10 +14,14 @@ import Segments from './Segments.vue'
 const props = defineProps<{ exercise?: Exercise; name?: string; muscle?: Muscle | null }>()
 const emit = defineEmits<{ saved: [Exercise] }>()
 const kept = !props.exercise && (!props.name || props.name === unfinished.exercise?.name) ? unfinished.exercise : undefined
+const existing = props.exercise ?? kept
 const draft = reactive<Exercise>(
-  props.exercise || kept
-    ? { ...(props.exercise ?? kept!) }
-    : { id: uuid(), name: props.name ?? '', muscle: props.muscle ?? 'chest', equipment: 'dumbbell', unilateral: false, note: '', stack: null, updatedAt: 0, deleted: false },
+  existing
+    ? { ...existing }
+    : {
+        id: uuid(), name: props.name ?? '', muscle: props.muscle ?? 'chest', equipment: 'dumbbell',
+        unilateral: false, note: '', stack: null, updatedAt: 0, deleted: false,
+      },
 )
 const held = computed({ get: () => dumbbellsFor(draft), set: (n) => { draft.dumbbells = n } })
 let done = false
@@ -50,14 +54,25 @@ onBeforeUnmount(() => {
       autocomplete="off"
     /></label>
     <div class="pair">
-      <label class="field">Main muscle<select v-model="draft.muscle"><option v-for="m in MUSCLES" :key="m" :value="m">{{ cap(m) }}</option></select></label>
-      <label class="field">Equipment<select v-model="draft.equipment"><option v-for="q in EQUIPMENT" :key="q" :value="q">{{ cap(q) }}</option></select></label>
+      <label class="field">
+        Main muscle
+        <select v-model="draft.muscle"><option v-for="m in MUSCLES" :key="m" :value="m">{{ cap(m) }}</option></select>
+      </label>
+      <label class="field">
+        Equipment
+        <select v-model="draft.equipment"><option v-for="q in EQUIPMENT" :key="q" :value="q">{{ cap(q) }}</option></select>
+      </label>
     </div>
     <div v-if="draft.equipment === 'dumbbell'" class="field">
       Dumbbells used
       <Segments v-model="held" label="Dumbbells used" :options="[{ value: 1, label: 'One' }, { value: 2, label: 'One in each hand' }]" />
     </div>
-    <div class="rows"><label><span class="grow">Log left and right separately</span><input v-model="draft.unilateral" type="checkbox" class="switch" /></label></div>
+    <div class="rows">
+      <label>
+        <span class="grow">Log left and right separately</span>
+        <input v-model="draft.unilateral" type="checkbox" class="switch" />
+      </label>
+    </div>
     <label class="field">Note<textarea
       v-model="draft.note"
       rows="2"

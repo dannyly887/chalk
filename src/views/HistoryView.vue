@@ -18,7 +18,8 @@ const months = computed(() => {
 })
 const day = (t: number) => new Date(t).getDate()
 const weekday = (t: number) => new Date(t).toLocaleDateString('en-US', { weekday: 'short' })
-const facts = (w: Workout) => `${plural(summary(w, unit.value, lifter).sets, 'set')}, ${duration((w.finishedAt ?? w.startedAt) - w.startedAt)}`
+const facts = (w: Workout) =>
+  `${plural(summary(w, unit.value, lifter).sets, 'set')}, ${duration((w.finishedAt ?? w.startedAt) - w.startedAt)}`
 </script>
 <template>
   <main class="page">

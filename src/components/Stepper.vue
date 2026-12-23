@@ -3,7 +3,19 @@ import { onBeforeUnmount, ref } from 'vue'
 import { fmt, stepTo, type Loader } from '../lib/units'
 import Icon from './Icon.vue'
 
-const props = withDefaults(defineProps<{ label: string; step?: number; min?: number; max?: number; whole?: boolean; name?: string; show?: string; loads?: Loader }>(), { step: 1, min: 0, max: 9999 })
+const props = withDefaults(defineProps<{
+  label: string
+  /** Read out instead of the label. */
+  name?: string
+  step?: number
+  min?: number
+  max?: number
+  whole?: boolean
+  /** Shown instead of the number. */
+  show?: string
+  /** Steps through real dumbbell or plate weights instead of by `step`. */
+  loads?: Loader
+}>(), { step: 1, min: 0, max: 9999 })
 const model = defineModel<number>({ required: true })
 
 const set = (n: number) => { model.value = Math.min(props.max, Math.max(props.min, props.whole ? Math.round(n) : n)) }

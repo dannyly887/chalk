@@ -77,7 +77,10 @@ li:last-child { border-bottom: 1px solid var(--line); }
 .ok { color: var(--ink); }
 .ok .icon { color: var(--done); }
 /* The set you are on is the loudest thing in the list. */
-.sel { background: var(--raised); color: var(--ink); box-shadow: inset 4px 0 0 var(--act); padding-left: var(--s2); margin-left: calc(-1 * var(--s2)); width: calc(100% + var(--s2)); }
+.sel {
+  background: var(--raised); color: var(--ink); box-shadow: inset 4px 0 0 var(--act); padding-left: var(--s2);
+  margin-left: calc(-1 * var(--s2)); width: calc(100% + var(--s2));
+}
 .sel .is { font-size: 28px; font-weight: 700; }
 .badge:focus-visible, .entry:focus-visible { outline-offset: -3px; }
 @media (max-width: 350px) { .badge, .heads span:nth-child(1) { width: 44px; } .was, .heads span:nth-child(2) { width: 80px; } }
