@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dumbbells, newRecord, oneRepMax, recentRecords, recordMarks, recordsFor, seriesFor, shiftWeek, summary, weeklySets, weekStart, type Lifter } from '../src/lib/stats'
+import { dumbbells, newRecord, oneRepMax, recentRecords, recordMarks, recordsFor, seriesFor, shiftWeek, sinceLast, summary, weeklySets, weekStart, type Lifter } from '../src/lib/stats'
 import { seedExercises } from '../src/lib/seed'
 import { DAY, entry, ex, group, item, workout } from './helpers'
 
@@ -129,5 +129,23 @@ describe('recent records', () => {
     ]
     const got = recentRecords(ws, 'lb', me, 5)
     expect(got.map((r) => [r.exerciseId, r.record.label, r.record.at])).toEqual([['bench', 'Heaviest', 3000]])
+  })
+})
+
+describe('against last time', () => {
+  const of = (...sets: ReturnType<typeof entry>[]) => item(sets.map((e) => group([e])))
+  const last = of(entry(100, 8), entry(100, 7))
+  it('looks at the heaviest set first, then total reps', () => {
+    expect(sinceLast(of(entry(105, 6), entry(105, 6)), last, 'lb')).toEqual({ dir: 1, text: '5 lb heavier' })
+    expect(sinceLast(of(entry(95, 12), entry(95, 12)), last, 'lb')).toEqual({ dir: -1, text: '5 lb lighter' })
+    expect(sinceLast(of(entry(100, 8), entry(100, 8)), last, 'lb')).toEqual({ dir: 1, text: '1 more rep' })
+    expect(sinceLast(of(entry(100, 7), entry(100, 6)), last, 'lb')).toEqual({ dir: -1, text: '2 fewer reps' })
+    expect(sinceLast(of(entry(100, 7), entry(100, 8)), last, 'lb')).toEqual({ dir: 0, text: 'Same' })
+  })
+  it('ignores warm-ups and unit rounding, and does not compare one arm with two', () => {
+    const warm = item([group([entry(200, 1)], 'warmup'), group([entry(100, 8)]), group([entry(100, 7)])])
+    expect(sinceLast(warm, last, 'lb')?.dir).toBe(0)
+    expect(sinceLast(of(entry(45.4, 8, 'both', { unit: 'kg' }), entry(45.4, 7, 'both', { unit: 'kg' })), last, 'lb')?.dir).toBe(0)
+    expect(sinceLast(of(entry(50, 8, 'left')), last, 'lb')).toBeNull()
   })
 })

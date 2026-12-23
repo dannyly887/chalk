@@ -95,3 +95,16 @@ test('a record is marked on the set, during the workout and afterwards', async (
   await page.getByRole('button', { name: 'Save workout' }).click()
   await expect(page.getByRole('button', { name: /PR: Best est. 1-rep max/ })).toHaveCount(1)
 })
+
+test('a finished workout says how it went against last time', async ({ page }) => {
+  await page.goto('/')
+  await addWorkouts(page, [await pastWorkout(page, 'Push', 'Smith Incline Press', 5, [[set(100, 7)], [set(100, 7)]])])
+  await start(page, 'Push')
+  await page.getByRole('button', { name: 'More Reps' }).click()
+  await logSet(page, 'Log set 1')
+  await logSet(page, 'Log set 2')
+  await page.getByRole('button', { name: 'Finish' }).first().click()
+  await page.getByRole('button', { name: 'Save workout' }).click()
+  await expect(page.getByRole('main')).toContainText('Since last time: 1 up')
+  await expect(page.getByRole('main')).toContainText('1 more rep than')
+})

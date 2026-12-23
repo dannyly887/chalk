@@ -1,7 +1,8 @@
-import { convert } from './units'
+import { plural } from './format'
+import { convert, fmt } from './units'
 import { dumbbellsFor } from './seed'
 import { isWork } from './session'
-import type { Exercise, Load, Muscle, SetEntry, SetGroup, Side, Unit, Workout } from '../types'
+import type { Exercise, Load, Muscle, SetEntry, SetGroup, Side, Unit, Workout, WorkoutItem } from '../types'
 
 export const SIDES: Side[] = ['both', 'left', 'right']
 
@@ -115,6 +116,25 @@ export function recordMarks(exerciseId: string, w: Workout, past: SetEntry[], li
     before.push(entry)
   }
   return marks
+}
+
+/** How one exercise went against its session before: the heaviest set first, then total reps. null if they can't be compared. */
+export function sinceLast(now: WorkoutItem, last: WorkoutItem, unit: Unit): { dir: -1 | 0 | 1; text: string } | null {
+  const done = (i: WorkoutItem) => i.groups.filter(isWork).flatMap((g) => g.entries).filter((e) => e.doneAt !== null)
+  const sides = (es: SetEntry[]) => SIDES.filter((s) => es.some((e) => e.side === s)).join()
+  const [a, b] = [done(now), done(last)]
+  // Both arms together one day and one at a time the next are different lifts.
+  if (!a.length || sides(a) !== sides(b)) return null
+  const top = (es: SetEntry[]) => Math.max(...es.map((e) => convert(e.weight, e.unit, unit)))
+  const heavier = top(a) - top(b)
+  // Closer than this is only lb and kg rounding.
+  if (Math.abs(heavier) > 0.2) {
+    return { dir: heavier > 0 ? 1 : -1, text: `${fmt(Math.abs(heavier), 1)} ${unit} ${heavier > 0 ? 'heavier' : 'lighter'}` }
+  }
+  const reps = (es: SetEntry[]) => es.reduce((n, e) => n + e.reps, 0)
+  const more = reps(a) - reps(b)
+  if (!more) return { dir: 0, text: 'Same' }
+  return { dir: more > 0 ? 1 : -1, text: `${plural(Math.abs(more), `${more > 0 ? 'more' : 'fewer'} rep`)}` }
 }
 
 export interface RecentRecord { exerciseId: string; side: Side; record: PersonalRecord }

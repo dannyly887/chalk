@@ -263,14 +263,19 @@ export function slots(routines: Routine[]): Routine[][] {
   return routines.filter((r) => !isB(r)).map((r) => [r, ...routines.filter((b) => b.alternateOf === r.id && b !== r)])
 }
 
+/** Of routines that take turns, the one done longest ago. */
+export function due(slot: Routine[], workouts: Workout[]): Routine {
+  const age = (r: Routine) => { const i = workouts.findIndex((w) => w.routineId === r.id); return i < 0 ? Infinity : i }
+  return slot.reduce((best, r) => (age(r) > age(best) ? r : best))
+}
+
 /** The slot after the last one done, and inside it the version done longest ago. `workouts` is newest first. */
 export function nextInRotation(routines: Routine[], workouts: Workout[]): Routine | null {
   const all = slots(routines)
   if (!all.length) return null
   const last = workouts.find((w) => all.some((s) => s.some((r) => r.id === w.routineId)))
   const at = all.findIndex((s) => s.some((r) => r.id === last?.routineId))
-  const age = (r: Routine) => { const i = workouts.findIndex((w) => w.routineId === r.id); return i < 0 ? Infinity : i }
-  return all[(at + 1) % all.length].reduce((best, r) => (age(r) > age(best) ? r : best))
+  return due(all[(at + 1) % all.length], workouts)
 }
 
 /** When the last set was logged, or when the workout started if there are none. */

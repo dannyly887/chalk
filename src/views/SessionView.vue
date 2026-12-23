@@ -2,10 +2,11 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { exercise, exerciseName, lifter, loadsFor, removeWithUndo, save, state, toast, unit } from '../store'
-import { duration, load, longDate, plural, setNote } from '../lib/format'
+import { duration, load, longDate, plural, setNote, shortDate } from '../lib/format'
 import { fmt } from '../lib/units'
+import { lastSession } from '../lib/session'
 import { reform, toPlain, toStack } from '../lib/stack'
-import { entriesOf, recordMarks, summary } from '../lib/stats'
+import { entriesOf, recordMarks, sinceLast, summary } from '../lib/stats'
 import type { SetEntry, SetGroup, StackSetup, Workout, WorkoutItem } from '../types'
 import Icon from '../components/Icon.vue'
 import SetEditor from '../components/SetEditor.vue'
@@ -17,6 +18,16 @@ const w = computed(() => state.workouts.find((x) => x.id === props.id))
 const earlier = computed(() => state.workouts.filter((x) => x.startedAt < (w.value?.startedAt ?? 0)))
 const marks = computed(() => new Map([...new Set(w.value?.items.map((i) => i.exerciseId))].flatMap((id) =>
   (w.value ? [...recordMarks(id, w.value, entriesOf(id, earlier.value).map((l) => l.entry), lifter)] : []))))
+/** Each exercise against the last time it was done before this workout. */
+const changes = computed(() => new Map(w.value?.items.flatMap((i) => {
+  const last = lastSession(i.exerciseId, earlier.value)
+  const change = last && sinceLast(i, last.item, unit.value)
+  return change ? [[i.id, { ...change, on: last.workout.startedAt }] as const] : []
+})))
+const tally = computed(() => {
+  const n = (dir: number) => [...changes.value.values()].filter((c) => c.dir === dir).length
+  return [n(1) && `${n(1)} up`, n(-1) && `${n(-1)} down`, n(0) && `${n(0)} the same`].filter(Boolean).join(', ')
+})
 const editLabel = (i: WorkoutItem, e: SetEntry) => [
   `Edit ${e.side === 'both' ? '' : e.side} ${load(e, unit.value, exercise(i.exerciseId))} times ${e.reps}`,
   marks.value.has(e) && `PR: ${marks.value.get(e)}`,
@@ -71,12 +82,19 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
       {{ longDate(w.startedAt) }}<template v-if="at">, {{ at.name }}</template>.
       {{ plural(total.sets, 'set') }}, {{ fmt(total.volume, 0) }} {{ unit }}, {{ duration((w.finishedAt ?? w.startedAt) - w.startedAt) }}.
     </p>
+    <p v-if="tally" class="tally">
+      Since last time: {{ tally }}.
+      <span v-if="marks.size" class="pr">{{ plural(marks.size, 'PR') }}</span>
+    </p>
     <section v-for="i in w.items" :key="i.id">
       <h2>
         <RouterLink class="head" :to="`/exercise/${i.exerciseId}`">
           <span class="grow">{{ exerciseName(i.exerciseId) }}</span><Icon name="chart" class="muted" />
         </RouterLink>
       </h2>
+      <p v-if="changes.has(i.id)" class="change" :class="{ up: changes.get(i.id)?.dir === 1 }">
+        {{ changes.get(i.id)?.text }} {{ changes.get(i.id)?.dir ? 'than' : 'as' }} {{ shortDate(changes.get(i.id)?.on ?? 0) }}
+      </p>
       <p v-if="i.swappedFrom" class="muted small">Instead of {{ exerciseName(i.swappedFrom) }}</p>
       <ol class="rows">
         <li v-for="g in i.groups" :key="g.id">
@@ -125,6 +143,10 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
   </Sheet>
 </template>
 <style scoped>
+.tally { font: 700 var(--t4)/1.2 var(--cond); }
+.tally .pr { font-size: var(--t3); }
+.change { font-size: var(--t2); font-weight: 600; margin: calc(-1 * var(--s2)) 0 var(--s2); }
+.up { color: var(--done); }
 .head { display: flex; align-items: center; min-height: var(--tap); }
 li { padding: 0; min-height: 0; gap: 0; }
 li button {
