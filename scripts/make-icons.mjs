@@ -19,8 +19,8 @@ const SHAPES = [
   [8, 47, 84, 6, 3, '#FFFFFF'],
   [27, 22, 11, 56, 3.5, '#FFD25F'],
   [62, 22, 11, 56, 3.5, '#FFD25F'],
-  [18, 31, 7, 38, 3, '#4A90E8'],
-  [75, 31, 7, 38, 3, '#E0662F'],
+  [18, 31, 7, 38, 3, '#689FFA'],
+  [75, 31, 7, 38, 3, '#FF8660'],
 ]
 const inside = (px, py, [x, y, w, h, r]) => {
   const dx = Math.max(x + r - px, 0, px - (x + w - r))
@@ -30,7 +30,7 @@ const inside = (px, py, [x, y, w, h, r]) => {
 function png(size, { radius = 0, scale = 1 }) {
   const S = 4
   const raw = Buffer.alloc((size * 4 + 1) * size)
-  const bg = [0, 0, 100, 100, radius, '#1B2530']
+  const bg = [0, 0, 100, 100, radius, '#1F1F1F']
   const layers = SHAPES.map((s) => ({ s, c: hex(s[5]) }))
   const bgc = hex(bg[5])
   for (let y = 0; y < size; y++) {
