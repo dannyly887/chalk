@@ -22,6 +22,21 @@ export function toStack(weight: number, unit: Unit, setup: StackSetup, spec: Sta
 /** Back to a plain weight in the current unit. */
 export const toPlain = (l: Load, unit: Unit): Load => ({ weight: convertLoad(l.weight, l.unit, unit), unit, stack: null })
 
+const forms = new WeakMap<Load, { was: Load; now: Load }>()
+const copyLoad = (l: Load): Load => ({ weight: l.weight, unit: l.unit, stack: l.stack && { ...l.stack } })
+/**
+ * Rewrites a weight in another unit, or as a plate number. Both round it, so the original is kept:
+ * going straight back brings it back exactly, unless it was changed in between.
+ */
+export function reform(e: Load, to: Load) {
+  const past = forms.get(e)
+  const back = past && sameLoad(past.now, e) && past.was.unit === to.unit && !past.was.stack === !to.stack
+  const was = copyLoad(e)
+  const now = copyLoad(back ? past.was : to)
+  forms.set(e, { was, now })
+  Object.assign(e, copyLoad(now))
+}
+
 export const usesStack = (ex: Exercise | undefined): boolean => ex?.equipment === 'cable' || ex?.equipment === 'smith'
 
 export interface Rig { spec: StackSpec; setup: StackSetup }

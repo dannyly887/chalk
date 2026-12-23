@@ -4,7 +4,8 @@ import { defaultSettings, type Exercise, type Gym, type Rest, type Routine, type
 import { makeBackup } from './lib/backup'
 import { dayKey } from './lib/format'
 import { namedUuid } from './lib/ids'
-import { convertLoad, loader } from './lib/units'
+import { reform, toPlain } from './lib/stack'
+import { loader } from './lib/units'
 import type { Lifter } from './lib/stats'
 import { lastActivity, logged, nextInRotation } from './lib/session'
 
@@ -207,7 +208,7 @@ export function setUnit(to: Settings['unit']) {
   state.settings.unit = to
   for (const i of state.active?.items ?? [])
     for (const g of i.groups) for (const e of g.entries)
-      if (e.doneAt === null && !e.stack) { e.weight = convertLoad(e.weight, e.unit, to); e.unit = to }
+      if (e.doneAt === null && !e.stack) reform(e, toPlain(e, to))
 }
 
 export async function backupText(): Promise<string> {

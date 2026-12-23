@@ -56,6 +56,8 @@ export async function logSet(page: Page, name: RegExp | string = /^Log (set|left
   const before = loggedSets(await activeWorkout(page)).length
   await page.getByRole('button', { name }).click()
   await expect.poll(async () => loggedSets(await activeWorkout(page)).length).toBeGreaterThan(before)
+  // A second tap within half a second counts as an accident.
+  await page.waitForTimeout(500)
 }
 
 export async function start(page: Page, routine: string) {

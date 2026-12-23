@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { exercise, exerciseName, lifter, loadsFor, remove, save, state, toast, unit } from '../store'
 import { duration, load, longDate, plural } from '../lib/format'
 import { fmt } from '../lib/units'
-import { stackLoad, toPlain, toStack, usesStack } from '../lib/stack'
+import { reform, stackLoad, toPlain, toStack, usesStack } from '../lib/stack'
 import { dumbbells, summary } from '../lib/stats'
 import type { Load, SetEntry, SetGroup, StackUse, Workout, WorkoutItem } from '../types'
 import Icon from '../components/Icon.vue'
@@ -35,7 +35,7 @@ const weight = computed({
 const setPin = (part: Partial<StackUse>) => put(stackLoad({ ...draft.value!.stack!, ...part }, spec.value!))
 const byPlate = (on: boolean) => {
   if (on === !!draft.value!.stack) return
-  put(on ? toStack(draft.value!.weight, draft.value!.unit, { ratio: 2, handles: ex.value?.equipment === 'smith' ? 2 : 1 }, spec.value!) : toPlain(draft.value!, unit.value))
+  reform(draft.value!, on ? toStack(draft.value!.weight, draft.value!.unit, { ratio: 2, handles: ex.value?.equipment === 'smith' ? 2 : 1 }, spec.value!) : toPlain(draft.value!, unit.value))
 }
 function apply() {
   Object.assign(editing.value!.entry, draft.value)

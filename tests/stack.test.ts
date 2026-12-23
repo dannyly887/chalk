@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { applySuggestion, buildGroups, buildItem, setLoad, suggest } from '../src/lib/session'
-import { stackLoad, stackWeight, toStack } from '../src/lib/stack'
+import { reform, stackLoad, stackWeight, toPlain, toStack } from '../src/lib/stack'
 import { CENTR_3 } from '../src/lib/seed'
 import { loader } from '../src/lib/units'
-import type { StackUse } from '../src/types'
+import type { Load, StackUse } from '../src/types'
 import { entry, ex, group, item, target, workout } from './helpers'
 
 const use = (plates: number, over: Partial<StackUse> = {}): StackUse => ({ plates, ratio: 2, handles: 1, addon: false, ...over })
@@ -55,5 +55,32 @@ describe('weight stacks', () => {
     expect(go(7).text).toBe('Go up to plate 8, 40 lb, back to 8 reps')
     expect(go(7).e).toMatchObject({ weight: 40, reps: 8, stack: { plates: 8 } })
     expect(go(16).e).toMatchObject({ weight: 80, reps: 13, stack: { plates: 16 } })
+  })
+})
+
+describe('changing how a weight is written', () => {
+  const lb = (weight: number): Load => ({ weight, unit: 'lb', stack: null })
+  it('gives the exact weight back after a trip to kg', () => {
+    for (const w of [135, 52.5, 7.5, 41]) {
+      const e = lb(w)
+      reform(e, toPlain(e, 'kg'))
+      expect(e.unit).toBe('kg')
+      reform(e, toPlain(e, 'lb'))
+      expect(e).toEqual(lb(w))
+    }
+  })
+  it('gives the exact weight back after a trip to plate numbers', () => {
+    const e = lb(41)
+    reform(e, toStack(41, 'lb', { ratio: 2, handles: 1 }, CENTR_3))
+    expect(e.weight).not.toBe(41)
+    reform(e, toPlain(e, 'lb'))
+    expect(e).toEqual(lb(41))
+  })
+  it('keeps a change made in between', () => {
+    const e = lb(135)
+    reform(e, toPlain(e, 'kg'))
+    e.weight = 70
+    reform(e, toPlain(e, 'lb'))
+    expect(e.weight).toBe(154.5)
   })
 })

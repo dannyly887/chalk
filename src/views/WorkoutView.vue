@@ -10,7 +10,7 @@ import {
   addSet, applySuggestion, buildGroups, buildItem, find, hasDone, isDone, isWork, lastSession, nextUp,
   setLoad, setSides, suggest, swapItem, swapRoutine, type Cursor,
 } from '../lib/session'
-import { rigFor, stackLoad, toPlain, toStack, usesStack } from '../lib/stack'
+import { reform, rigFor, stackLoad, toPlain, toStack, usesStack } from '../lib/stack'
 import { dumbbells, entriesOf, newRecord, summary } from '../lib/stats'
 import type { Load, SetEntry, SetGroup, SetKind, Side, StackUse, WorkoutItem } from '../types'
 import ExercisePicker from '../components/ExercisePicker.vue'
@@ -274,7 +274,7 @@ function byPlate(on: boolean) {
   const setup = { ratio: kept?.ratio ?? 2, handles: kept?.handles ?? (ex.value.equipment === 'smith' ? 2 : 1) } as const
   if (pin.value) lastSetup.value = { id: ex.value.id, ratio: pin.value.ratio, handles: pin.value.handles }
   // The way of entering applies to every set still to do, so the exercise doesn't end up mixed.
-  const change = (e: SetEntry) => Object.assign(e, on ? toStack(e.weight, e.unit, setup, spec.value!) : toPlain(e, unit.value))
+  const change = (e: SetEntry) => reform(e, on ? toStack(e.weight, e.unit, setup, spec.value!) : toPlain(e, unit.value))
   for (const g of c.item.groups) for (const e of g.entries) if (e.doneAt === null || e === c.entry) if (on !== !!e.stack) change(e)
   void save('exercises', { ...ex.value, stack: on ? setup : null })
 }
