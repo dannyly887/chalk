@@ -227,10 +227,12 @@ function openNote() { note.value = ex.value?.note ?? ''; panel.value = 'note' }
 function saveNote() { if (ex.value) void save('exercises', { ...ex.value, note: note.value.trim() }); panel.value = null }
 
 const saving = ref(false)
+const saveFailed = ref(false)
 async function finish() {
   saving.value = true
   const done = await finishActive()
   saving.value = false
+  saveFailed.value = !done
   if (!done) return
   stopRest()
   await router.replace(`/history/${done.id}`)
@@ -514,6 +516,7 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
           maxlength="1000"
           placeholder="How it went"
         /></label>
+        <p v-if="saveFailed" class="error" role="alert">Not saved. Your sets are still here. Free up some space on your phone, then try again.</p>
         <button class="btn main" :disabled="saving" @click="finish">Save workout</button>
       </template>
       <p v-else>Log at least one working set to save this workout.</p>

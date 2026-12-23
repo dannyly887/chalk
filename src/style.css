@@ -128,3 +128,4 @@ textarea { resize: vertical; }
 .rest-text b { font: 700 28px/1 var(--cond); font-variant-numeric: tabular-nums; margin-right: 4px; }
 .rest button { min-height: 48px; min-width: 52px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .rest.over { background: var(--act); color: var(--act-ink); }
+.error { color: var(--danger); font-weight: 600; }

@@ -122,9 +122,33 @@ function fill(data: Data) {
   sort()
 }
 
-// What storage already holds, so loading never triggers a pointless write.
-const known = { active: 'null', rest: 'null', settings: '' }
-const settingsKey = () => JSON.stringify({ ...state.settings, updatedAt: 0 })
+// These save themselves on every change, however small.
+const auto = {
+  active: { key: () => JSON.stringify(state.active), write: () => storage.setLocal('active', state.active) },
+  rest: { key: () => JSON.stringify(state.rest), write: () => storage.setLocal('rest', state.rest) },
+  settings: {
+    key: () => JSON.stringify({ ...state.settings, updatedAt: 0 }),
+    write: async () => {
+      const [saved] = await storage.save('settings', [state.settings])
+      state.settings.updatedAt = Math.max(state.settings.updatedAt, saved.updatedAt)
+    },
+  },
+}
+type Auto = keyof typeof auto
+/** What storage already holds, so loading never triggers a pointless write. */
+const known: Record<Auto, string> = { active: 'null', rest: 'null', settings: '' }
+
+async function autosave(name: Auto) {
+  const now = auto[name].key()
+  const before = known[name]
+  if (now === before) return
+  known[name] = now
+  if (await guard(auto[name].write().then(() => true))) return
+  // Keep trying until it is saved, unless a newer change has already gone through.
+  if (known[name] !== now) return
+  known[name] = before
+  window.setTimeout(() => void autosave(name), 2000)
+}
 
 async function reload() {
   const { data, local } = await storage.load()
@@ -132,9 +156,7 @@ async function reload() {
   state.active = local.active ?? null
   state.rest = local.rest ?? null
   state.lastExportAt = local.lastExportAt ?? null
-  known.active = JSON.stringify(state.active)
-  known.rest = JSON.stringify(state.rest)
-  known.settings = settingsKey()
+  for (const name of Object.keys(auto) as Auto[]) known[name] = auto[name].key()
 }
 
 export async function init() {
@@ -145,21 +167,7 @@ export async function init() {
     state.error = 'Chalk can’t open its storage. Private browsing blocks it in some browsers, so try a normal window.'
     return
   }
-  // The workout in progress is saved on every change, however small.
-  for (const key of ['active', 'rest'] as const)
-    watch(() => state[key], (v) => {
-      const now = JSON.stringify(v)
-      if (now === known[key]) return
-      known[key] = now
-      void guard(storage.setLocal(key, v as never))
-    }, { deep: true })
-  watch(() => state.settings, async () => {
-    const now = settingsKey()
-    if (now === known.settings) return
-    known.settings = now
-    const saved = await guard(storage.save('settings', [state.settings]))
-    if (saved) state.settings.updatedAt = Math.max(state.settings.updatedAt, saved[0].updatedAt)
-  }, { deep: true })
+  for (const name of Object.keys(auto) as Auto[]) watch(() => state[name], () => void autosave(name), { deep: true })
   if (channel) channel.onmessage = () => void reload()
   state.ready = true
 }
