@@ -109,7 +109,7 @@ export async function remove(table: ListTable, id: string): Promise<boolean> {
 /** Deletes straight away and offers to put it back, instead of asking first. */
 export async function removeWithUndo<K extends ListTable>(table: K, row: Tables[K], text: string) {
   const copy: Tables[K] = JSON.parse(JSON.stringify(row))
-  if (await remove(table, row.id)) toast(text, 'Undo', () => void save(table, copy))
+  if (await remove(table, row.id)) toast(text, 'Undo', () => void save(table, copy), 10_000)
 }
 
 export function saveBodyWeight(day: string, weight: number) {

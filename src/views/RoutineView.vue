@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { exercise, exerciseName, gymHas, loadsFor, remove, save, state, toast, unit } from '../store'
+import { exercise, exerciseName, gymHas, loadsFor, removeWithUndo, save, state, toast, unit } from '../store'
 import { vBottomBar } from '../bottomBar'
 import { clock, repRange } from '../lib/format'
 import { uuid } from '../lib/ids'
@@ -23,7 +23,6 @@ const open = ref<string | null>(null)
 const item = computed(() => routine.value?.items.find((i) => i.id === open.value))
 const adding = ref(false)
 const swapping = ref(false)
-const removing = ref(false)
 
 // Every edit saves itself, a moment after the last tap.
 let timer = 0
@@ -82,11 +81,10 @@ async function makeB() {
   void router.replace(`/routine/${b.id}`)
   toast(`Made ${b.name}. It takes turns with ${r.name}.`)
 }
-async function erase() {
+async function erase(r: Routine) {
   dirty = false
-  const id = props.id
-  void router.push('/')
-  await remove('routines', id)
+  await router.push('/')
+  await removeWithUndo('routines', r, `${r.name} deleted. Past workouts keep their sets.`)
 }
 </script>
 <template>
@@ -118,7 +116,7 @@ async function erase() {
       Takes turns with <RouterLink class="link" :to="`/routine/${partner.id}`">{{ partner.name }}</RouterLink>, so “next up” switches between them.
     </p>
     <button v-else-if="routine.items.length" class="btn line" @click="makeB"><Icon name="swap" />Make a B version</button>
-    <button class="btn line danger" @click="removing = true"><Icon name="trash" />Delete routine</button>
+    <button class="btn line danger" @click="erase(routine)"><Icon name="trash" />Delete routine</button>
   </main>
   <main v-else class="page"><h1>Routine not found</h1><RouterLink class="btn" to="/">Back to routines</RouterLink></main>
   <div v-if="routine" v-bottom-bar class="cta"><button class="btn main" @click="adding = true"><Icon name="plus" />Add exercises</button></div>
@@ -189,11 +187,6 @@ async function erase() {
     @close="adding = false"
     @pick="add"
   />
-  <Sheet v-if="removing" :title="`Delete ${routine?.name}?`" @close="removing = false">
-    <p>Workouts you logged with it stay in your history{{ partner && !routine?.alternateOf ? `, and ${partner.name} stays as its own day` : '' }}.</p>
-    <button class="btn danger" @click="erase">Delete routine</button>
-    <button class="btn line" @click="removing = false">Keep it</button>
-  </Sheet>
 </template>
 <style scoped>
 .flush { padding: 0; }

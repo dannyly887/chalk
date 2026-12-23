@@ -4,7 +4,7 @@ const unfinished: { gym?: Gym } = {}
 </script>
 <script setup lang="ts">
 import { computed, reactive } from 'vue'
-import { remove, save, state, toast, unit } from '../store'
+import { removeWithUndo, save, state, toast, unit } from '../store'
 import { cap } from '../lib/format'
 import { uuid } from '../lib/ids'
 import { CENTR_3, SELECTTECH_552 } from '../lib/seed'
@@ -48,7 +48,7 @@ function close() {
 }
 async function drop() {
   emit('close')
-  await remove('gyms', g.id)
+  if (props.gym) await removeWithUndo('gyms', props.gym, `${props.gym.name} deleted.`)
   if (state.settings.gymId === g.id) state.settings.gymId = state.gyms[0]?.id ?? null
 }
 </script>

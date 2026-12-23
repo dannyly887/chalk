@@ -208,6 +208,21 @@ function add(ids: string[]) {
   }
   if (first && !item.value?.groups.some((g) => hasDone(g) && !isDone(g))) jump(first)
 }
+function move(from: number, to: number) {
+  const items = w.value?.items
+  if (items?.[from] && items[to]) items.splice(to, 0, ...items.splice(from, 1))
+}
+/** Puts this exercise at the end of the workout and goes on to the next one. */
+function skip() {
+  const i = item.value
+  if (!w.value || !i) return
+  const at = w.value.items.indexOf(i)
+  const end = w.value.items.length - 1
+  const from = cursor.value
+  move(at, end)
+  resume(w.value.items[at].id)
+  toast(`${exerciseName(i.exerciseId)} moved to the end.`, 'Undo', () => { move(end, at); cursor.value = from })
+}
 function removeItem() {
   const i = item.value
   panel.value = null
@@ -325,6 +340,13 @@ function setMode(setup: StackSetup | null) {
       </div>
       <nav class="acts" aria-label="Workout actions">
         <button :disabled="!item" @click="panel = 'swap'"><Icon name="swap" />Swap</button>
+        <button
+          :disabled="!item || itemDone(item) || item === w.items.at(-1)"
+          aria-label="Skip this exercise for now"
+          @click="skip"
+        >
+          <Icon name="skip" />Skip
+        </button>
         <button :disabled="!item" :aria-pressed="uni" @click="toggleSides"><Icon name="sides" />L / R</button>
         <button @click="panel = 'list'"><Icon name="list" />{{ nDone }} of {{ w.items.length }}</button>
         <button @click="panel = 'more'"><Icon name="more" />More</button>
@@ -357,6 +379,7 @@ function setMode(setup: StackSetup | null) {
       :current="item"
       @close="panel = null"
       @jump="jump"
+      @move="move"
       @add="panel = 'add'"
     />
     <Sheet v-if="panel === 'more'" title="More" @close="panel = null">
@@ -414,7 +437,7 @@ function setMode(setup: StackSetup | null) {
 .flag span { flex: 1; padding: var(--s2) 0; }
 .dock { flex: none; background: var(--bg); border-top: 1px solid var(--muted); padding: var(--s2) var(--s4) var(--safe-b); display: grid; gap: var(--s2); }
 .go { display: flex; gap: var(--s2); }
-.acts { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 calc(-1 * var(--s2)); }
+.acts { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0 calc(-1 * var(--s2)); }
 .acts button {
   min-height: 52px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: var(--t1); font-weight: 500;
   color: var(--muted);

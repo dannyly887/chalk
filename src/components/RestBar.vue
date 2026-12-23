@@ -23,7 +23,7 @@ const text = computed(() => (restDone.value ? `+${clock(-restLeft.value!)}` : cl
       <button aria-label="15 seconds less rest" @click="adjustRest(-15)">−15</button>
       <button aria-label="15 seconds more rest" @click="adjustRest(15)">+15</button>
     </template>
-    <button @click="stopRest()">{{ restDone ? 'Clear' : 'Skip' }}</button>
+    <button :aria-label="restDone ? 'Clear the timer' : 'Skip the rest'" @click="stopRest()">{{ restDone ? 'Clear' : 'Skip' }}</button>
   </div>
 </template>
 <style scoped>

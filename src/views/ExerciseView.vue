@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { exercise, lifter, remove, state, unit } from '../store'
-import { cap, plural, shortDate } from '../lib/format'
+import { exercise, lifter, removeWithUndo, state, unit } from '../store'
+import { cap, shortDate } from '../lib/format'
 import { fmt } from '../lib/units'
 import { seriesFor, type Metric } from '../lib/stats'
-import type { Side } from '../types'
+import type { Exercise, Side } from '../types'
 import ExerciseForm from '../components/ExerciseForm.vue'
 import ExerciseHistory from '../components/ExerciseHistory.vue'
 import Icon from '../components/Icon.vue'
@@ -46,11 +46,10 @@ const trends = computed(() => series.value.flatMap(({ key, name, points }) => {
 }))
 const done = computed(() => state.workouts.some((w) => w.items.some((i) => i.exerciseId === props.id)))
 const editing = ref(false)
-const removing = ref(false)
-const usedIn = computed(() => state.routines.filter((r) => r.items.some((i) => i.exerciseId === props.id)))
-async function erase() {
-  await remove('exercises', props.id)
-  void router.push('/progress')
+async function erase(e: Exercise) {
+  const routines = state.routines.filter((r) => r.items.some((i) => i.exerciseId === e.id)).map((r) => r.name)
+  await router.push('/progress')
+  await removeWithUndo('exercises', e, `${e.name} deleted.${routines.length ? ` Still in ${routines.join(', ')}.` : ''}`)
 }
 </script>
 <template>
@@ -87,23 +86,13 @@ async function erase() {
       <Segments v-model="range" label="Range" :options="RANGES" />
     </section>
     <ExerciseHistory :exercise="ex" />
-    <button v-if="!ex.deleted" class="btn line danger" @click="removing = true"><Icon name="trash" />Delete exercise</button>
+    <button v-if="!ex.deleted" class="btn line danger" @click="erase(ex)"><Icon name="trash" />Delete exercise</button>
   </main>
   <main v-else class="page">
     <h1>Exercise not found</h1>
     <RouterLink class="btn" to="/progress">Back to progress</RouterLink>
   </main>
   <Sheet v-if="editing" title="Edit exercise" @close="editing = false"><ExerciseForm :exercise="ex" @saved="editing = false" /></Sheet>
-  <Sheet v-if="removing" :title="`Delete ${ex?.name}?`" @close="removing = false">
-    <p>
-      It leaves the exercise list. Past workouts keep it.
-      <template v-if="usedIn.length">
-        {{ plural(usedIn.length, 'routine still uses', 'routines still use') }} it: {{ usedIn.map((r) => r.name).join(', ') }}.
-      </template>
-    </p>
-    <button class="btn danger" @click="erase">Delete exercise</button>
-    <button class="btn line" @click="removing = false">Keep it</button>
-  </Sheet>
 </template>
 <style scoped>
 .trend { font: 700 var(--t4)/1.15 var(--cond); }

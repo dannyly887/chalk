@@ -11,6 +11,7 @@ const PATHS: Record<string, string> = {
   plus: 'M12 5v14M5 12h14',
   minus: 'M5 12h14',
   swap: 'M4 8h14l-4-4M20 16H6l4 4',
+  skip: 'M5 5l8 7-8 7zM18 5v14',
   sides: 'M12 4v16M8 8l-4 4 4 4M16 8l4 4-4 4',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   close: 'M6 6l12 12M18 6L6 18',

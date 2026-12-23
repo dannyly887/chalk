@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { exercise, exerciseName, lifter, loadsFor, remove, save, state, toast, unit } from '../store'
+import { exercise, exerciseName, lifter, loadsFor, removeWithUndo, save, state, toast, unit } from '../store'
 import { duration, load, longDate, plural, setNote } from '../lib/format'
 import { fmt } from '../lib/units'
 import { reform, toPlain, toStack } from '../lib/stack'
@@ -34,10 +34,9 @@ function apply() {
   editing.value = null
   void save('workouts', w.value!)
 }
-const removing = ref(false)
-async function erase(id: string) {
+async function erase(workout: Workout, text: string) {
   await router.replace('/history')
-  await remove('workouts', id)
+  await removeWithUndo('workouts', workout, text)
 }
 function dropEntry() {
   const { item, group, entry } = editing.value!
@@ -46,9 +45,9 @@ function dropEntry() {
   group.entries = group.entries.filter((e) => e !== entry)
   item.groups = item.groups.filter((g) => g.entries.length)
   w.value!.items = w.value!.items.filter((i) => i.groups.length)
-  if (w.value!.items.length) void save('workouts', w.value!)
-  else void erase(before.id)
-  toast(w.value!.items.length ? 'Set removed.' : 'That was the only set, so the workout was deleted.', 'Undo', () => void save('workouts', before))
+  if (!w.value!.items.length) return void erase(before, 'That was the only set, so the workout was deleted.')
+  void save('workouts', w.value!)
+  toast('Set removed.', 'Undo', () => void save('workouts', before))
 }
 const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
 </script>
@@ -93,7 +92,7 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
         @change="save('workouts', w)"
       />
     </label>
-    <button class="btn line danger" @click="removing = true"><Icon name="trash" />Delete workout</button>
+    <button class="btn line danger" @click="erase(w, 'Workout deleted.')"><Icon name="trash" />Delete workout</button>
   </main>
   <main v-else class="page">
     <h1>Workout not found</h1>
@@ -114,11 +113,6 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
     />
     <button class="btn main" @click="apply">Save set</button>
     <button class="btn line danger" @click="dropEntry">Remove set</button>
-  </Sheet>
-  <Sheet v-if="removing" title="Delete this workout?" @close="removing = false">
-    <p>Its sets stop counting toward your records and charts.</p>
-    <button class="btn danger" @click="erase(id)">Delete workout</button>
-    <button class="btn line" @click="removing = false">Keep it</button>
   </Sheet>
 </template>
 <style scoped>
