@@ -24,15 +24,32 @@ test('a dumbbell weight says it is for each hand', async ({ page }) => {
 
 test('switching to plate numbers and back leaves a typed weight as it was', async ({ page }) => {
   await openExercise(page, /Rope Pushdown/)
-  // Folded away until tapped, because it rarely changes.
-  await expect(page.getByRole('button', { name: 'Plate #' })).toBeHidden()
-  await page.getByRole('button', { name: /Setup: 2:1/ }).click()
   await page.getByRole('button', { name: 'lb', exact: true }).click()
   await cell(page, 'weight').click()
   await pad(page, '41')
   await page.getByRole('button', { name: 'Plate #' }).click()
   await page.getByRole('button', { name: 'lb', exact: true }).click()
   await expect(cell(page, 'weight')).toHaveText('41')
+})
+
+test('from lb, one tap on a pulley, handle or add-on goes to plates set up that way', async ({ page }) => {
+  await openExercise(page, /Rope Pushdown/)
+  const rig = page.getByRole('group', { name: 'How the weight is set' })
+  const lb = rig.getByRole('button', { name: 'lb', exact: true })
+  await lb.click()
+  await cell(page, 'weight').click()
+  await pad(page, '40')
+  await rig.getByRole('button', { name: '1:1' }).click()
+  await expect(cell(page, 'weight')).toHaveText(/#4\s*40 lb/)
+  await expect(rig.getByRole('button', { name: '1:1' })).toHaveAttribute('aria-pressed', 'true')
+  await lb.click()
+  await expect(cell(page, 'weight')).toHaveText('40')
+  await expect(rig.getByRole('button', { name: '1:1' })).toHaveAttribute('aria-pressed', 'false')
+  await rig.getByRole('button', { name: '2:1' }).click()
+  await expect(cell(page, 'weight')).toHaveText(/#8\s*40 lb/)
+  await lb.click()
+  await rig.getByRole('checkbox', { name: 'Add-on weight' }).click()
+  await expect(cell(page, 'weight')).toHaveText(/#8\+\s*42.5 lb/)
 })
 
 test('the pad replaces a number, corrects it, and refuses plates the stack does not have', async ({ page }) => {

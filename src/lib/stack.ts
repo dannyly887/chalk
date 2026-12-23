@@ -26,11 +26,12 @@ const forms = new WeakMap<Load, { was: Load; now: Load }>()
 const copyLoad = (l: Load): Load => ({ weight: l.weight, unit: l.unit, stack: l.stack && { ...l.stack } })
 /**
  * Rewrites a weight in another unit, or as a plate number. Both round it, so the original is kept:
- * going straight back brings it back exactly, unless it was changed in between.
+ * going straight back to the same setup brings it back exactly, unless it was changed in between.
  */
 export function reform(e: Load, to: Load) {
   const past = forms.get(e)
-  const back = past && sameLoad(past.now, e) && past.was.unit === to.unit && !past.was.stack === !to.stack
+  const setup = ({ stack }: Load) => (stack ? `${stack.ratio}:${stack.handles}` : '')
+  const back = past && sameLoad(past.now, e) && past.was.unit === to.unit && setup(past.was) === setup(to)
   const was = copyLoad(e)
   const now = copyLoad(back ? past.was : to)
   forms.set(e, { was, now })

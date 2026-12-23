@@ -39,6 +39,7 @@ Used on a phone, mid-workout, one-handed. Pushing `main` publishes the live app.
 - Touch targets are 48px or more; main actions sit at the bottom in `.cta` with `v-bottom-bar`.
 - Type is compact: 20px titles, 16px sets and buttons, 15px body. Form fields stay at 16px, or iPhones zoom in.
 - Numbers use `.num`. Weight and reps are tapped in the set's row and changed with `SetPad`, never the phone keyboard.
+- Cable and Smith lifts always show lb, plate, pulley, handle and add-on controls (`LoadSetup`) above the pad.
 - The workout screen always shows exercise, set, weight, reps and last time. Matching last time is one tap.
 - Each set says what to go for. `goalFor` in `session.ts` decides, and it never changes a number until tapped.
 - Finishing never edits the routine unless “Keep today’s changes” is switched on. `changesToKeep` works out what differs.

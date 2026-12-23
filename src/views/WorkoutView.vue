@@ -359,17 +359,10 @@ function setMode(setup: StackSetup | null) {
           @tick="tick"
           @change="kindOf = $event.id; panel = 'kind'"
         />
-        <LoadSetup
-          :entry="cur?.entry ?? null"
-          :exercise="ex"
-          :spec="spec"
-          @load="apply"
-          @mode="setMode"
-          @setup="keepSetup"
-        >
+        <div class="pair">
           <button class="btn line" @click="extra('warmup')"><Icon name="plus" />Warm-up</button>
           <button class="btn line" @click="extra('work')"><Icon name="plus" />Set</button>
-        </LoadSetup>
+        </div>
       </template>
       <template v-else>
         <h1>No exercises yet</h1>
@@ -387,6 +380,15 @@ function setMode(setup: StackSetup | null) {
         <span class="grow clip">{{ lastLog?.text }}</span>
         <button class="link" aria-label="Undo the last set" @click="undoLog">Undo</button>
       </div>
+      <LoadSetup
+        v-if="cur"
+        :entry="cur.entry"
+        :exercise="ex"
+        :spec="spec"
+        @load="apply"
+        @mode="setMode"
+        @setup="keepSetup"
+      />
       <SetPad
         v-if="cur"
         v-model:field="field"

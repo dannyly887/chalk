@@ -31,7 +31,7 @@ const list = ref<HTMLElement>()
 watch(() => props.current, async () => {
   await nextTick()
   list.value?.querySelector('.sel')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-})
+}, { immediate: true })
 </script>
 <template>
   <div ref="list" class="sets">
