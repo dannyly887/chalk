@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { exercise, exerciseName, finishActive, gym, gymHas, loadsFor, save, setUnit, spec, state, toast, unit } from '../store'
+import { discardActive, exercise, exerciseName, finishActive, gym, gymHas, loadsFor, save, setUnit, spec, state, toast, unit } from '../store'
 import { vBottomBar } from '../bottomBar'
 import { now, startRest, stopRest } from '../rest'
 import { ago, clock, groupText, load, plural, repRange } from '../lib/format'
@@ -25,7 +25,7 @@ const router = useRouter()
 const w = computed(() => state.active)
 const cursor = ref<Cursor | null>(null)
 const viewing = ref<string | null>(null)
-type Panel = 'swap' | 'list' | 'more' | 'add' | 'finish' | 'kind' | 'note' | 'routine' | 'discard'
+type Panel = 'swap' | 'list' | 'more' | 'add' | 'finish' | 'kind' | 'note' | 'routine'
 const panel = ref<Panel | null>(null)
 const kindOf = ref<string | null>(null)
 
@@ -246,7 +246,7 @@ async function finish() {
 async function discard() {
   await router.replace('/')
   stopRest()
-  state.active = null
+  discardActive()
 }
 
 const apply = (l: Load) => { if (cur.value) setLoad(cur.value.item, cur.value.group, cur.value.entry, l) }
@@ -516,12 +516,7 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
         <button class="btn main" :disabled="saving" @click="finish">Save workout</button>
       </template>
       <p v-else>Log at least one working set to save this workout.</p>
-      <button class="btn line danger" @click="panel = 'discard'">Discard workout</button>
-    </Sheet>
-    <Sheet v-if="panel === 'discard'" title="Discard this workout?" @close="panel = null">
-      <p>{{ totals.sets ? `${plural(totals.sets, 'logged set')} will be lost. This can’t be undone.` : 'Nothing has been logged.' }}</p>
-      <button class="btn danger" @click="discard">Discard workout</button>
-      <button class="btn line" @click="panel = null">Keep going</button>
+      <button class="btn line danger" @click="discard">Discard workout</button>
     </Sheet>
   </template>
 </template>

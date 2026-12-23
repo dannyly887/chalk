@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { exercise, exerciseName, gym, gymHas, nextRoutine, notBackedUp, save, spec, state, unit } from '../store'
+import { discardActive, exercise, exerciseName, finishActive, gym, gymHas, nextRoutine, notBackedUp, save, spec, state, unit } from '../store'
 import { exportBackup } from '../backupFile'
 import { vBottomBar } from '../bottomBar'
 import { ago, plural } from '../lib/format'
 import { uuid } from '../lib/ids'
 import { starterRoutines } from '../lib/seed'
-import { slots, startWorkout } from '../lib/session'
+import { hasDone, lastActivity, slots, startWorkout } from '../lib/session'
 import type { Routine } from '../types'
 import Icon from '../components/Icon.vue'
 import Sheet from '../components/Sheet.vue'
@@ -25,6 +25,14 @@ function start(r: Routine | null) {
   state.active = startWorkout(r, state.exercises, state.workouts, unit.value, gym.value?.id ?? null, spec.value)
   void router.push('/workout')
 }
+// A workout nobody has touched for hours was probably forgotten.
+const forgotten = computed(() => (state.active && Date.now() - lastActivity(state.active) > 3 * 3_600_000 ? state.active : null))
+const hasSets = computed(() => !!forgotten.value?.items.some((i) => i.groups.some(hasDone)))
+async function close() {
+  if (!hasSets.value) return discardActive()
+  const done = await finishActive()
+  if (done) void router.push(`/history/${done.id}`)
+}
 async function create() {
   const r: Routine = { id: uuid(), name: 'New routine', items: [], position: Math.max(-1, ...state.routines.map((x) => x.position)) + 1, alternateOf: null, updatedAt: 0, deleted: false }
   await save('routines', r)
@@ -38,6 +46,7 @@ async function restore() { for (const r of starterRoutines()) await save('routin
       <h1>Train</h1>
       <button v-if="gym" class="chip" @click="gyms = true"><Icon name="pin" />{{ gym.name }}</button>
     </header>
+    <p v-if="forgotten" class="remind"><span>{{ forgotten.name }} is still open from {{ ago(forgotten.startedAt) }}.</span><button @click="close">{{ hasSets ? 'Finish it' : 'Discard it' }}</button></p>
     <ul v-if="ordered.length" class="stack routines" aria-label="Routines">
       <li
         v-for="r in ordered"

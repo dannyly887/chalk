@@ -210,6 +210,10 @@ export function nextInRotation(routines: Routine[], workouts: Workout[]): Routin
   return all[(at + 1) % all.length].reduce((best, r) => (age(r) > age(best) ? r : best))
 }
 
+/** When the last set was logged, or when the workout started if there are none. */
+export const lastActivity = (w: Workout): number =>
+  Math.max(w.startedAt, ...w.items.flatMap((i) => i.groups.flatMap((g) => g.entries.map((e) => e.doneAt ?? 0))))
+
 /** Only what was actually done. */
 export function logged(w: Workout): Workout {
   const items = w.items

@@ -5,7 +5,7 @@ import { makeBackup } from './lib/backup'
 import { dayKey } from './lib/format'
 import { namedUuid } from './lib/ids'
 import { convertLoad, loader } from './lib/units'
-import { logged, nextInRotation } from './lib/session'
+import { lastActivity, logged, nextInRotation } from './lib/session'
 
 export interface Toast { text: string; action?: string; run?: () => void; id: number }
 
@@ -44,10 +44,10 @@ export const spec = computed(() => gym.value?.stack ?? null)
 
 let toastId = 0
 let toastTimer = 0
-export function toast(text: string, action?: string, run?: () => void) {
+export function toast(text: string, action?: string, run?: () => void, ms = action ? 6000 : 3500) {
   window.clearTimeout(toastTimer)
   state.toast = { text, action, run, id: ++toastId }
-  toastTimer = window.setTimeout(() => { state.toast = null }, action ? 6000 : 3500)
+  toastTimer = window.setTimeout(() => { state.toast = null }, ms)
 }
 export const clearToast = () => { state.toast = null }
 
@@ -174,7 +174,9 @@ export async function init() {
 
 export async function finishActive() {
   if (!state.active) return null
-  const done = logged({ ...state.active, finishedAt: Date.now() })
+  // Left open for over an hour, it really ended with its last set.
+  const end = lastActivity(state.active)
+  const done = logged({ ...state.active, finishedAt: Date.now() - end > 3_600_000 ? end : Date.now() })
   const saved = await guard(storage.finishWorkout(done))
   if (!saved) return null
   known.active = known.rest = 'null'
@@ -185,6 +187,14 @@ export async function finishActive() {
   // Ask the browser not to clear our data when space runs low.
   void navigator.storage?.persist?.()
   return saved
+}
+
+export function discardActive() {
+  const was = state.active
+  if (!was) return
+  state.active = null
+  state.rest = null
+  toast('Workout discarded.', 'Undo', () => { state.active = was }, 10_000)
 }
 
 export function setUnit(to: Settings['unit']) {
