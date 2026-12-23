@@ -13,14 +13,15 @@ export function oneRepMax(weight: number, reps: number): number {
 
 export interface Logged { workout: Workout; group: SetGroup; entry: SetEntry }
 
-/** Every logged entry of an exercise, leaving out warm-ups. */
-export function entriesOf(exerciseId: string, workouts: Workout[]): Logged[] {
+/** Every logged working entry of an exercise. Drop sets only count toward volume, so they are left out unless asked for. */
+export function entriesOf(exerciseId: string, workouts: Workout[], drops = false): Logged[] {
   const out: Logged[] = []
   for (const workout of workouts)
     for (const item of workout.items)
       if (item.exerciseId === exerciseId)
         for (const group of item.groups)
-          if (group.kind !== 'warmup') for (const entry of group.entries) if (entry.doneAt !== null) out.push({ workout, group, entry })
+          if (isWork(group) || (drops && group.kind === 'drop'))
+            for (const entry of group.entries) if (entry.doneAt !== null) out.push({ workout, group, entry })
   return out
 }
 
@@ -29,6 +30,7 @@ export interface SideRecords { side: Side; records: PersonalRecord[] }
 
 export function recordsFor(exerciseId: string, workouts: Workout[], unit: Unit): SideRecords[] {
   const all = entriesOf(exerciseId, workouts)
+  const volume = seriesFor(exerciseId, workouts, 'volume', unit)
   return SIDES.flatMap((side) => {
     const list = all.filter((l) => l.entry.side === side)
     if (!list.length) return []
@@ -49,14 +51,12 @@ export function recordsFor(exerciseId: string, workouts: Workout[], unit: Unit):
       return top && { label, value: hi, set: top.entry, at: top.workout.startedAt }
     }
     const w = (e: SetEntry) => convert(e.weight, e.unit, unit)
-    const byDay = new Map<Workout, number>()
-    for (const l of list) byDay.set(l.workout, (byDay.get(l.workout) ?? 0) + volumeIn(l.entry, unit))
-    const [day, vol] = [...byDay].sort((a, b) => b[1] - a[1])[0]
+    const day = volume.find((s) => s.side === side)?.points.reduce((a, b) => (b.v > a.v ? b : a))
     const records = [
       best('Heaviest', w, (e) => e.reps),
       best('Est. 1-rep max', (e) => oneRepMax(w(e), e.reps), w),
       best('Most reps', (e) => e.reps, w),
-      vol > 0 ? { label: 'Session volume', value: vol, set: null, at: day.startedAt } : null,
+      day ? { label: 'Session volume', value: day.v, set: null, at: day.t } : null,
     ].filter((r): r is PersonalRecord => r !== null)
     return [{ side, records }]
   })
@@ -79,14 +79,14 @@ export interface Point { t: number; v: number }
 
 /** One point per workout and side. */
 export function seriesFor(exerciseId: string, workouts: Workout[], metric: Metric, unit: Unit): { side: Side; points: Point[] }[] {
-  const all = entriesOf(exerciseId, workouts)
+  const all = entriesOf(exerciseId, workouts, metric === 'volume')
   return SIDES.flatMap((side) => {
     const byDay = new Map<Workout, number>()
     for (const { workout, entry } of all) {
       if (entry.side !== side) continue
       const w = convert(entry.weight, entry.unit, unit)
       const prev = byDay.get(workout) ?? 0
-      if (metric === 'volume') byDay.set(workout, prev + w * entry.reps)
+      if (metric === 'volume') byDay.set(workout, prev + volumeIn(entry, unit))
       else byDay.set(workout, Math.max(prev, metric === 'orm' ? oneRepMax(w, entry.reps) : metric === 'weight' ? w : entry.reps))
     }
     const points = [...byDay].map(([w, v]) => ({ t: w.startedAt, v })).filter((p) => p.v > 0).sort((a, b) => a.t - b.t)

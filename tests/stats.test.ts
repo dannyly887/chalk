@@ -14,6 +14,13 @@ describe('records', () => {
       Heaviest: 110, 'Est. 1-rep max': 133, 'Most reps': 10, 'Session volume': 1330,
     })
   })
+  it('leaves drop sets out of records and charts, but counts their volume', () => {
+    const ws = [workout([item([group([entry(100, 8)]), group([entry(50, 20)], 'drop')])])]
+    const values = Object.fromEntries(recordsFor('bench', ws, 'lb')[0].records.map((r) => [r.label, r.value]))
+    expect(values['Most reps']).toBe(8)
+    expect(values['Session volume']).toBe(1800)
+    expect(seriesFor('bench', ws, 'reps', 'lb')[0].points[0].v).toBe(8)
+  })
   it('keeps left and right records separate', () => {
     const r = recordsFor('bench', [workout([item([group([entry(30, 10, 'left'), entry(35, 8, 'right')])])])], 'lb')
     expect(r.map((x) => [x.side, x.records[0].value])).toEqual([['left', 30], ['right', 35]])
