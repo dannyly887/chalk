@@ -24,8 +24,11 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - run: npm run lint
       - run: npm test
       - run: npm run build
+      # Uses the Chrome that is already on the runner.
+      - run: npx playwright test
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

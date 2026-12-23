@@ -1,0 +1,54 @@
+import { expect, test } from '@playwright/test'
+import type { Workout } from '../src/types'
+import { activeWorkout, addWorkouts, loggedSets, logSet, pastWorkout, set, start, table } from './helpers'
+
+test('start a workout, log sets, reload midway, finish', async ({ page }) => {
+  await start(page, 'Push')
+  await expect(page.getByRole('heading', { name: 'Smith Incline Press' })).toBeVisible()
+  await page.getByRole('button', { name: 'More Plate number' }).click()
+  await logSet(page)
+  await expect(page.getByRole('timer')).toBeVisible()
+
+  await page.reload()
+  await page.getByRole('link', { name: /Resume/ }).or(page.getByRole('heading', { name: 'Smith Incline Press' })).first().click()
+  await logSet(page, 'Log set 2')
+  await expect(page.getByRole('heading', { name: 'Cable Fly' })).toBeVisible()
+  expect(loggedSets(await activeWorkout(page)).map((e) => [e.weight, e.reps])).toEqual([[20, 6], [20, 6]])
+
+  await page.getByRole('button', { name: 'Finish' }).first().click()
+  await page.getByRole('button', { name: 'Save workout' }).click()
+  await expect(page.getByRole('heading', { name: 'Push' })).toBeVisible()
+  const saved = await table<Workout>(page, 'workouts')
+  expect(saved).toHaveLength(1)
+  expect(loggedSets(saved[0])).toHaveLength(2)
+  expect(await activeWorkout(page)).toBeUndefined()
+})
+
+test('shows what you did last time and fills it in, so one tap repeats it', async ({ page }) => {
+  await page.goto('/')
+  await addWorkouts(page, [await pastWorkout(page, 'Push', 'Dumbbell Lateral Raise', 5, [[set(20, 8)], [set(17.5, 7)]])])
+  await start(page, 'Push')
+  await page.getByRole('button', { name: /0 of 7/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /Dumbbell Lateral Raise/ }).click()
+  await expect(page.getByRole('main')).toContainText('5 days ago')
+  await expect(page.getByRole('main')).toContainText('17.5 × 7')
+  await expect(page.getByLabel('Weight', { exact: true }).getByRole('textbox')).toHaveValue('20')
+  await logSet(page, 'Log set 1')
+  expect(loggedSets(await activeWorkout(page))[0]).toMatchObject({ weight: 20, reps: 8 })
+})
+
+test('shows records and progress for an exercise', async ({ page }) => {
+  await page.goto('/')
+  await addWorkouts(page, [
+    await pastWorkout(page, 'Push', 'Dumbbell Lateral Raise', 14, [[set(15, 8)], [set(15, 8)]]),
+    await pastWorkout(page, 'Push', 'Dumbbell Lateral Raise', 7, [[set(20, 6)], [set(20, 6)]]),
+  ])
+  await page.getByRole('link', { name: 'Progress' }).click()
+  await page.getByRole('link', { name: /Dumbbell Lateral Raise/ }).first().click()
+  await expect(page.getByRole('heading', { name: 'Personal records' })).toBeVisible()
+  await expect(page.getByRole('main')).toContainText('Heaviest')
+  // 20 x (1 + 6/30)
+  await expect(page.getByRole('main')).toContainText('24 lb')
+  await page.getByRole('link', { name: /20 × 6/ }).first().click()
+  await expect(page.getByRole('heading', { name: 'Push' })).toBeVisible()
+})
