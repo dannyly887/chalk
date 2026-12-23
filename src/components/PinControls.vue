@@ -1,21 +1,27 @@
 <script setup lang="ts">
 import type { StackSpec, StackUse } from '../types'
 import { unit } from '../store'
-import Icon from './Icon.vue'
 
 defineProps<{ pin: StackUse | null; spec: StackSpec; smith: boolean }>()
 const emit = defineEmits<{ mode: [byPlate: boolean]; change: [Partial<StackUse>] }>()
 </script>
 <template>
   <div class="rig" role="group" aria-label="How the weight is set">
-    <span class="how"><button :aria-pressed="!pin" @click="emit('mode', false)">{{ unit }}</button><button :aria-pressed="!!pin" @click="emit('mode', true)">Plate #</button></span>
+    <span class="segments">
+      <button :aria-pressed="!pin" @click="emit('mode', false)">{{ unit }}</button>
+      <button :aria-pressed="!!pin" @click="emit('mode', true)">Plate #</button>
+    </span>
     <template v-if="pin">
-      <span class="how"><button
-        v-for="r in ([2, 1] as const)"
-        :key="r"
-        :aria-pressed="pin.ratio === r"
-        @click="emit('change', { ratio: r })"
-      >{{ r }}:1</button></span>
+      <span class="segments">
+        <button
+          v-for="r in ([2, 1] as const)"
+          :key="r"
+          :aria-pressed="pin.ratio === r"
+          @click="emit('change', { ratio: r })"
+        >
+          {{ r }}:1
+        </button>
+      </span>
       <button
         v-if="!smith"
         class="flip"
@@ -32,19 +38,16 @@ const emit = defineEmits<{ mode: [byPlate: boolean]; change: [Partial<StackUse>]
         aria-label="Add-on weight"
         @click="emit('change', { addon: !pin.addon })"
       >
-        <Icon v-if="pin.addon" name="check" />Add-on
+        Add-on
       </button>
     </template>
   </div>
 </template>
 <style scoped>
-.rig { display: flex; gap: 6px; }
-.rig button { min-height: 44px; padding: 0 9px; border-radius: 9px; font-weight: 600; font-size: 15px; white-space: nowrap; }
-.how { display: flex; background: var(--sunk); border-radius: 10px; }
-.how button { color: var(--muted); min-width: 44px; }
-.flip { padding: 0 4px !important; min-width: 44px; }
-.how button[aria-pressed='true'], .flip[aria-checked='true'] { background: var(--ink); color: var(--on-ink, var(--bg)); }
-.flip { flex: 1; background: var(--sunk); display: flex; align-items: center; justify-content: center; gap: 2px; }
-.flip .icon { width: 18px; height: 18px; }
-@media (max-width: 350px) { .rig { gap: 4px; } .rig button { padding: 0 5px; font-size: 14px; } .flip .icon { display: none; } .how button { min-width: 40px; } }
+.rig { display: flex; gap: var(--s2); }
+.rig .segments button { flex: auto; }
+.rig button { font-size: var(--t2); min-width: 44px; padding: 0 6px; white-space: nowrap; }
+.flip { flex: 1; min-height: var(--tap); border-radius: var(--r); background: var(--raised); color: var(--muted); font-weight: 600; }
+.flip[aria-checked='true'] { background: var(--ink); color: var(--bg); }
+@media (max-width: 350px) { .rig { gap: var(--s1); } .rig button { padding: 0 3px; font-size: var(--t1); } }
 </style>

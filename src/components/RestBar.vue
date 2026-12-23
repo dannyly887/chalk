@@ -9,7 +9,7 @@ const part = computed(() => (state.rest && restLeft.value !== null ? Math.max(0,
 const text = computed(() => (restDone.value ? `+${clock(-restLeft.value!)}` : clock(Math.ceil(restLeft.value ?? 0))))
 </script>
 <template>
-  <span v-if="compact" class="rest-mini" :class="{ over: restDone }">{{ restDone ? 'Rest over' : 'Rest' }} {{ text }}</span>
+  <span v-if="compact" class="rest-mini">{{ restDone ? 'Rest over' : 'Rest' }} {{ text }}</span>
   <div
     v-else
     class="rest"
@@ -26,3 +26,13 @@ const text = computed(() => (restDone.value ? `+${clock(-restLeft.value!)}` : cl
     <button @click="stopRest()">{{ restDone ? 'Clear' : 'Skip' }}</button>
   </div>
 </template>
+<style scoped>
+.rest { position: relative; display: flex; align-items: center; min-height: var(--tap); overflow: hidden; isolation: isolate; border-radius: var(--r); }
+.rest-fill { position: absolute; inset: 0; background: var(--press); transform-origin: left; z-index: -1; transition: transform .25s linear; }
+.rest-text { flex: 1; padding-left: var(--s3); font-weight: 500; white-space: nowrap; }
+.rest-text b { font: 700 var(--t5)/1 var(--cond); font-variant-numeric: tabular-nums; margin-right: var(--s1); }
+.rest button { min-height: var(--tap); min-width: 56px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rest button:focus-visible { outline-offset: -3px; }
+.rest.over { background: var(--act); color: var(--act-ink); }
+.rest-mini { font-variant-numeric: tabular-nums; }
+</style>

@@ -67,55 +67,49 @@ defineExpose({ focusWeight: () => weightBox.value?.focus() })
     @mode="byPlate"
     @change="setPin"
   />
-  <div class="pair">
-    <Stepper
-      v-if="pin && stack"
-      v-model="plates"
-      :label="`= ${load(entry, unit, exercise)} ${unit}`"
-      name="Plate number"
-      whole
-      :min="1"
-      :max="stack.plates"
-    />
-    <Stepper
-      v-else
-      ref="weightBox"
-      v-model="weight"
-      :label="weightLabel"
-      name="Weight"
-      :loads="loads"
-      :show="weight === 0 && exercise?.equipment === 'bodyweight' ? 'BW' : undefined"
-    />
-    <Stepper
-      :model-value="entry.reps"
-      label="reps"
-      name="Reps"
-      whole
-      :min="1"
-      :max="200"
-      @update:model-value="emit('reps', $event)"
-    />
-  </div>
-  <div
-    v-if="askRir"
-    class="rir"
-    role="group"
-    aria-label="Reps in reserve"
-  >
+  <Stepper
+    v-if="pin && stack"
+    v-model="plates"
+    :label="`= ${load(entry, unit, exercise)} ${unit}`"
+    name="Plate number"
+    whole
+    :min="1"
+    :max="stack.plates"
+  />
+  <Stepper
+    v-else
+    ref="weightBox"
+    v-model="weight"
+    :label="weightLabel"
+    name="Weight"
+    :loads="loads"
+    :show="weight === 0 && exercise?.equipment === 'bodyweight' ? 'BW' : undefined"
+  />
+  <Stepper
+    :model-value="entry.reps"
+    label="reps"
+    name="Reps"
+    whole
+    :min="1"
+    :max="200"
+    @update:model-value="emit('reps', $event)"
+  />
+  <div v-if="askRir" class="rir">
     <span>RIR</span>
-    <button
-      v-for="n in [0, 1, 2, 3, 4]"
-      :key="n"
-      :aria-pressed="entry.rir === n"
-      @click="emit('rir', entry.rir === n ? null : n)"
-    >
-      {{ n }}{{ n === 4 ? '+' : '' }}
-    </button>
+    <div class="segments" role="group" aria-label="Reps in reserve">
+      <button
+        v-for="n in [0, 1, 2, 3, 4]"
+        :key="n"
+        :aria-pressed="entry.rir === n"
+        @click="emit('rir', entry.rir === n ? null : n)"
+      >
+        {{ n }}{{ n === 4 ? '+' : '' }}
+      </button>
+    </div>
   </div>
 </template>
 <style scoped>
-.rir { display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 6px; align-items: center; }
-.rir span { font-weight: 600; font-size: 14px; color: var(--muted); padding: 0 4px; }
-.rir button { min-height: 44px; border-radius: 10px; background: var(--sunk); font-weight: 600; }
-.rir button[aria-pressed='true'] { background: var(--ink); color: var(--on-ink, var(--bg)); }
+.rir { display: flex; align-items: center; gap: var(--s3); }
+.rir > span { font-weight: 600; color: var(--muted); }
+.rir .segments { flex: 1; }
 </style>
