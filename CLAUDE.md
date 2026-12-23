@@ -1,6 +1,6 @@
 # Chalk
 
-Offline-first weightlifting log. Vue 3, TypeScript, Vite, IndexedDB. No server, no accounts.
+Offline-first weightlifting and food log. Vue 3, TypeScript, Vite, IndexedDB. No server, no accounts.
 Used on a phone, mid-workout, one-handed. Pushing `main` publishes the live app.
 
 ## Commands
@@ -21,6 +21,8 @@ Used on a phone, mid-workout, one-handed. Pushing `main` publishes the live app.
 - **Records:** each has a UUID, an `updatedAt`, and a `deleted` flag. Deleting sets the flag.
 - **Maths:** volume, records and estimated max live in `src/lib/stats.ts`, plate weights in
   `src/lib/stack.ts`, workout steps in `src/lib/session.ts`. Never recompute them in a component.
+- **Food:** calories, protein and usual foods live in `src/lib/food.ts`. A `diary` entry copies its food's numbers, so
+  editing a food never changes past days. Built-in foods become a `foods` record only once logged.
 - **Counting:** warm-ups and drop sets don't count toward records or charts. Dumbbell weight is per
   hand; volume counts both. Pull-ups and dips add body weight to the estimate when it is logged.
 - **Weights:** saved with the unit they were entered in. Convert only to display.
@@ -43,6 +45,8 @@ Used on a phone, mid-workout, one-handed. Pushing `main` publishes the live app.
 - The workout screen always shows exercise, set, weight, reps and last time. Matching last time is one tap.
 - Each set says what to go for. `goalFor` in `session.ts` decides, and it never changes a number until tapped.
 - Finishing never edits the routine unless “Keep today’s changes” is switched on. `changesToKeep` works out what differs.
+- Logging a usual food takes two taps: Add food, then `+`, which repeats the last amount. No meal sections.
+- Protein turns green when met. Going over calories is stated plainly, never coloured as a mistake.
 - A chart needs a sentence that answers its question. Leave out numbers nobody acts on.
 - Left is blue, right is coral and dashed, and both are always labelled.
 - Plain labels in sentence case. Every list has an empty state that says what to do.

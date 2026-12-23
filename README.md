@@ -1,6 +1,6 @@
 # Chalk
 
-A weightlifting log that installs on your phone, works offline, and keeps its data on the device.
+A weightlifting and food log that installs on your phone, works offline, and keeps its data on the device.
 
 ## Run it
 
@@ -34,6 +34,8 @@ export a backup before moving to a new one.
 | `src/lib/session.ts` | Prefill, left/right, swaps, suggestions, A/B rotation |
 | `src/lib/stack.ts` | Plate number to pounds |
 | `src/lib/stats.ts` | Records, charts, weekly sets |
+| `src/lib/food.ts` | Calories and protein, usual foods, search, weekly average |
+| `src/lib/commonFoods.ts` | About 400 built-in foods, from USDA FoodData Central (public domain) |
 | `src/lib/seed.ts` | Starter exercises, gyms and the split |
 | `src/views/`, `src/components/` | Screens |
 
