@@ -152,11 +152,6 @@ describe('suggestions', () => {
     const l = item([group([entry(30, 12, 'left'), entry(30, 10, 'right')])])
     expect(suggest(l, target({ sets: 1 }), ex(), five, 'lb')?.kind).toBe('reps')
   })
-  it('repeats the weight when RIR was lower than planned', () => {
-    const l = item([group([entry(100, 12, 'both', { rir: 0 })])])
-    expect(suggest(l, target({ sets: 1, rir: 2 }), ex(), five, 'lb')?.kind).toBe('repeat')
-    expect(suggest(l, target({ sets: 1 }), ex(), five, 'lb')?.kind).toBe('weight')
-  })
   it('ignores warm-ups', () => {
     const l = item([group([entry(45, 5)], 'warmup'), group([entry(100, 12)])])
     expect(suggest(l, target({ sets: 1 }), ex(), five, 'lb')?.kind).toBe('weight')

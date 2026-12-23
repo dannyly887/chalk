@@ -44,10 +44,6 @@ const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
     />
     <div class="rows">
       <label>
-        <span class="grow"><span>Ask for reps in reserve</span><span class="muted small">Optional on every set</span></span>
-        <input v-model="s.trackRir" type="checkbox" class="switch" />
-      </label>
-      <label>
         <span class="grow">
           <span>Rest between left and right</span><span class="muted small">Off: rest starts after both sides</span>
         </span>

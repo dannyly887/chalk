@@ -69,7 +69,7 @@ export interface Target {
   repsMax: number
   weight: number
   unit: Unit
-  /** Target reps in reserve, if any. */
+  /** Reps in reserve. The app stopped asking, but older workouts, routines and backups still carry it. */
   rir: number | null
 }
 
@@ -148,6 +148,7 @@ export interface Settings extends Row {
   sound: boolean
   vibrate: boolean
   keepAwake: boolean
+  /** No longer used. Kept so saved settings and older backups still fit. */
   trackRir: boolean
   gymId: string | null
 }

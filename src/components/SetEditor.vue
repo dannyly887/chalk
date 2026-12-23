@@ -15,7 +15,6 @@ const props = defineProps<{
   /** The gym's weight stacks, if it has any. */
   spec: StackSpec | null
   loads: Loader
-  askRir: boolean
 }>()
 const emit = defineEmits<{
   load: [Load]
@@ -24,7 +23,6 @@ const emit = defineEmits<{
   /** Pulley or handles changed. */
   setup: [StackSetup]
   reps: [number]
-  rir: [number | null]
 }>()
 
 const stack = computed(() => (usesStack(props.exercise) ? props.spec : null))
@@ -123,19 +121,6 @@ defineExpose({ focusWeight: () => weightBox.value?.focus() })
     :max="200"
     @update:model-value="emit('reps', $event)"
   />
-  <div v-if="askRir" class="rir">
-    <span>RIR</span>
-    <div class="segments" role="group" aria-label="Reps in reserve">
-      <button
-        v-for="n in [0, 1, 2, 3, 4]"
-        :key="n"
-        :aria-pressed="entry.rir === n"
-        @click="emit('rir', entry.rir === n ? null : n)"
-      >
-        {{ n }}{{ n === 4 ? '+' : '' }}
-      </button>
-    </div>
-  </div>
 </template>
 <style scoped>
 .setup {
@@ -143,7 +128,4 @@ defineExpose({ focusWeight: () => weightBox.value?.focus() })
   font-size: var(--t2); font-weight: 500; line-height: 1.15;
 }
 .setup span { display: block; font-size: var(--t1); color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
-.rir { display: flex; align-items: center; gap: var(--s3); }
-.rir > span { font-weight: 600; color: var(--muted); }
-.rir .segments { flex: 1; }
 </style>

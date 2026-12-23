@@ -16,7 +16,7 @@ Asked for first:
 8. Easy left/right logging for single-arm work
 
 Added after comparing with MacroFactor Workouts and Pathlete:
-9. RIR per set; warm-up, drop and failure sets
+9. RIR per set (removed later); warm-up, drop and failure sets
 10. Suggested next weight and reps from a rep range
 11. Weekly sets per muscle
 12. Notes per exercise and per workout
@@ -40,8 +40,7 @@ Left out by choice: plate calculator, supersets.
 - **Prefill is always last session.** The progression suggestion is a button beside it,
   never a silent change.
 - **Progression rule:** every working set (both sides) at the top of the rep range means
-  add one weight step and return to the bottom. Otherwise one more rep. If RIR was lower
-  than the target, repeat the weight.
+  add one weight step and return to the bottom. Otherwise one more rep.
 - **Warm-ups** never count toward records, volume, set counts or suggestions.
 - **Rest runs on an end time, not a counter,** so it survives reloads and tab switches.
   It starts after the second side, and not before a drop set.

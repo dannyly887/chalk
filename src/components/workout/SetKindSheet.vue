@@ -10,7 +10,7 @@ const KINDS: { kind: SetKind; label: string; hint: string }[] = [
   { kind: 'work', label: 'Working set', hint: 'Counts toward records, volume and weekly sets' },
   { kind: 'warmup', label: 'Warm-up', hint: 'Kept out of records and totals' },
   { kind: 'drop', label: 'Drop set', hint: 'No rest before it. Counts toward volume only' },
-  { kind: 'failure', label: 'To failure', hint: 'A working set with nothing left in reserve' },
+  { kind: 'failure', label: 'To failure', hint: 'A working set taken until you can’t do another rep' },
 ]
 </script>
 <template>

@@ -128,9 +128,8 @@ function log(both = false) {
   const targets = both ? group.entries.filter((e) => e.doneAt === null) : [entry]
   const old = targets.map((e) => ({ ...e }))
   for (const e of targets) {
-    const { weight, unit: enteredIn, stack, reps, rir } = entry
-    Object.assign(e, { weight, unit: enteredIn, stack: stack && { ...stack }, reps, rir, doneAt: loggedAt })
-    if (group.kind === 'failure') e.rir = 0
+    const { weight, unit: enteredIn, stack, reps } = entry
+    Object.assign(e, { weight, unit: enteredIn, stack: stack && { ...stack }, reps, doneAt: loggedAt })
   }
   const record = targets.map((e) => marks.value.get(e)).find(Boolean)
 
@@ -156,10 +155,7 @@ function extra(kind: 'work' | 'warmup') {
 }
 const kindGroup = computed(() => item.value?.groups.find((g) => g.id === kindOf.value))
 function setKind(kind: SetKind) {
-  if (kindGroup.value) {
-    kindGroup.value.kind = kind
-    if (kind === 'failure') for (const e of kindGroup.value.entries) if (e.doneAt !== null) e.rir = 0
-  }
+  if (kindGroup.value) kindGroup.value.kind = kind
   panel.value = null
 }
 function dropSet() {
@@ -298,7 +294,6 @@ function setMode(setup: StackSetup | null) {
         <p class="muted">
           {{ item.target.sets }} × {{ repRange(item.target) }}
           <template v-if="item.target.weight">at {{ load(item.target, unit, ex) }} {{ unit }}</template>
-          <template v-if="item.target.rir !== null">with {{ item.target.rir }} in reserve</template>
           <template v-if="!last">· First time, so set the weight once and it fills in next session.</template>
         </p>
         <button v-if="ex?.note" class="note" @click="panel = 'note'">{{ ex.note }}</button>
@@ -308,7 +303,7 @@ function setMode(setup: StackSetup | null) {
         </p>
         <p v-if="suggestion" class="flag">
           <span>{{ suggestion.text }}</span>
-          <button v-if="suggestion.kind !== 'repeat'" class="link" @click="applySuggestion(item, suggestion, loads, spec)">Use</button>
+          <button class="link" @click="applySuggestion(item, suggestion, loads, spec)">Use</button>
         </p>
         <SetList
           :item="item"
@@ -346,12 +341,10 @@ function setMode(setup: StackSetup | null) {
           :exercise="ex"
           :spec="spec"
           :loads="loads"
-          :ask-rir="state.settings.trackRir && (cur.group.kind === 'work' || cur.group.kind === 'drop')"
           @load="apply"
           @mode="setMode"
           @setup="keepSetup"
           @reps="cur.entry.reps = $event"
-          @rir="cur.entry.rir = $event"
         />
         <div class="go">
           <template v-if="cur.entry.doneAt === null">

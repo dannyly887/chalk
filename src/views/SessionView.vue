@@ -17,6 +17,10 @@ const w = computed(() => state.workouts.find((x) => x.id === props.id))
 const earlier = computed(() => state.workouts.filter((x) => x.startedAt < (w.value?.startedAt ?? 0)))
 const marks = computed(() => new Map([...new Set(w.value?.items.map((i) => i.exerciseId))].flatMap((id) =>
   (w.value ? [...recordMarks(id, w.value, entriesOf(id, earlier.value).map((l) => l.entry), lifter)] : []))))
+const editLabel = (i: WorkoutItem, e: SetEntry) => [
+  `Edit ${e.side === 'both' ? '' : e.side} ${load(e, unit.value, exercise(i.exerciseId))} times ${e.reps}`,
+  marks.value.has(e) && `PR: ${marks.value.get(e)}`,
+].filter(Boolean).join(', ')
 const total = computed(() => (w.value ? summary(w.value, unit.value, lifter) : { sets: 0, volume: 0 }))
 const at = computed(() => state.gyms.find((g) => g.id === w.value?.gymId))
 
@@ -79,7 +83,7 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
           <button
             v-for="e in g.entries"
             :key="e.side"
-            :aria-label="`Edit ${e.side === 'both' ? '' : e.side} ${load(e, unit, exercise(i.exerciseId))} times ${e.reps}${marks.has(e) ? `, PR: ${marks.get(e)}` : ''}`"
+            :aria-label="editLabel(i, e)"
             @click="edit(i, g, e)"
           >
             <i v-if="e.side !== 'both'" :class="e.side">{{ e.side === 'left' ? 'L' : 'R' }}</i>
@@ -112,11 +116,9 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
       :exercise="ex"
       :spec="at?.stack ?? null"
       :loads="loadsFor(ex, at)"
-      ask-rir
       @load="Object.assign(draft, $event)"
       @mode="setMode"
       @reps="draft.reps = $event"
-      @rir="draft.rir = $event"
     />
     <button class="btn main" @click="apply">Save set</button>
     <button class="btn line danger" @click="dropEntry">Remove set</button>

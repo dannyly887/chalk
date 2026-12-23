@@ -291,7 +291,7 @@ export function logged(w: Workout): Workout {
 }
 
 export interface Suggestion {
-  kind: 'weight' | 'reps' | 'repeat'
+  kind: 'weight' | 'reps'
   /** Reps may pass the top of the range, because there is no heavier weight to move to. */
   open?: boolean
   text: string
@@ -299,7 +299,7 @@ export interface Suggestion {
 
 /**
  * Double progression. Every working set at the top of the range: add weight.
- * Otherwise: one more rep. Less in reserve than planned: repeat it first.
+ * Otherwise: one more rep.
  */
 export function suggest(
   last: WorkoutItem | null,
@@ -317,10 +317,6 @@ export function suggest(
   const bodyweight = ex.equipment === 'bodyweight' && entries.every((e) => e.weight === 0)
   if (bodyweight) return { kind: 'reps', open: true, text: 'One more rep than last time' }
   if (!top) return { kind: 'reps', text: 'Same weight, one more rep' }
-  const rirs = entries.flatMap((e) => (e.rir === null ? [] : [e.rir]))
-  if (target.rir !== null && rirs.length && Math.min(...rirs) < target.rir) {
-    return { kind: 'repeat', text: `Repeat it with ${target.rir} in reserve` }
-  }
   // Worded from the sets about to be done, which may be entered differently than last time.
   const now: Load[] = (todo?.filter(isWork).flatMap((g) => g.entries) ?? entries).map((e) => (e.stack && spec ? e : toPlain(e, unit)))
   const from = now.reduce((a, b) => (convert(b.weight, b.unit, 'kg') > convert(a.weight, a.unit, 'kg') ? b : a))

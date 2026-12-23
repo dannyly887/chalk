@@ -11,7 +11,6 @@ import type { Routine, RoutineItem } from '../types'
 import ExercisePicker from '../components/ExercisePicker.vue'
 import SwapSheet from '../components/SwapSheet.vue'
 import Icon from '../components/Icon.vue'
-import Segments from '../components/Segments.vue'
 import Sheet from '../components/Sheet.vue'
 import Stepper from '../components/Stepper.vue'
 
@@ -42,7 +41,6 @@ const hide = () => { if (document.visibilityState === 'hidden') flush() }
 document.addEventListener('visibilitychange', hide)
 onBeforeUnmount(() => { flush(); document.removeEventListener('visibilitychange', hide) })
 
-const RIR = [{ value: null, label: 'Off' }, ...[0, 1, 2, 3].map((n) => ({ value: n, label: String(n) }))]
 const plan = (i: RoutineItem) => [
   `${i.sets} × ${repRange(i)}`,
   i.weight && `${showWeight(i.weight, i.unit, unit.value)} ${unit.value}`,
@@ -185,10 +183,6 @@ async function erase(r: Routine) {
       :step="15"
       :max="900"
     />
-    <div class="field">
-      Reps to keep in reserve
-      <Segments v-model="item.rir" label="Reps to keep in reserve" :options="RIR" />
-    </div>
     <div class="pair">
       <button class="btn" :disabled="routine?.items[0] === item" @click="move(item, -1)"><Icon name="up" />Earlier</button>
       <button class="btn" :disabled="routine?.items.at(-1) === item" @click="move(item, 1)"><Icon name="dn" />Later</button>
