@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Workout } from '../src/types'
-import { activeWorkout, addWorkouts, loggedSets, logSet, pastWorkout, set, start, table } from './helpers'
+import { activeWorkout, addWorkouts, cell, loggedSets, logSet, open, pastWorkout, set, start, table } from './helpers'
 
 test('start a workout, log sets, reload midway, finish', async ({ page }) => {
   await start(page, 'Push')
@@ -28,11 +28,10 @@ test('shows what you did last time and fills it in, so one tap repeats it', asyn
   await page.goto('/')
   await addWorkouts(page, [await pastWorkout(page, 'Push', 'Dumbbell Lateral Raise', 5, [[set(20, 8)], [set(17.5, 7)]])])
   await start(page, 'Push')
-  await page.getByRole('button', { name: /0 of 7/ }).click()
-  await page.getByRole('dialog').getByRole('button', { name: /Dumbbell Lateral Raise/ }).click()
+  await open(page, /Dumbbell Lateral Raise/)
   await expect(page.getByRole('main')).toContainText('5 days ago')
   await expect(page.getByRole('main')).toContainText('17.5 × 7')
-  await expect(page.getByLabel('Weight', { exact: true }).getByRole('textbox')).toHaveValue('20')
+  await expect(cell(page, 'weight')).toHaveText('20')
   await logSet(page, 'Log set 1')
   expect(loggedSets(await activeWorkout(page))[0]).toMatchObject({ weight: 20, reps: 8 })
 })
@@ -71,7 +70,7 @@ test('after a set, Undo is offered and the next set stays in view', async ({ pag
   await addWorkouts(page, [await pastWorkout(page, 'Push', 'Smith Incline Press', 5, [[set(100, 7)], [set(100, 7)]])])
   await start(page, 'Push')
   await logSet(page, 'Log set 1')
-  const row = await page.getByRole('list', { name: 'Sets' }).getByRole('button', { pressed: true }).boundingBox()
+  const row = await cell(page, 'reps', 'Set 2').boundingBox()
   const dock = await page.getByRole('region', { name: 'Log a set' }).boundingBox()
   expect(row!.y + row!.height).toBeLessThanOrEqual(dock!.y + 1)
   await expect(page.locator('.toast')).toHaveCount(0)
@@ -88,8 +87,7 @@ test('a record is marked on the set, during the workout and afterwards', async (
   await page.getByRole('button', { name: 'More Reps' }).click()
   await logSet(page, 'Log set 1')
   await logSet(page, 'Log set 2')
-  await page.getByRole('button', { name: /0 of 7|1 of 7/ }).click()
-  await page.getByRole('dialog').getByRole('button', { name: /Smith Incline Press/ }).click()
+  await open(page, /Smith Incline Press/)
   await expect(page.getByRole('list', { name: 'Sets' }).getByText('PR')).toHaveCount(1)
   await page.getByRole('button', { name: 'Finish' }).first().click()
   await page.getByRole('button', { name: 'Save workout' }).click()
@@ -107,4 +105,46 @@ test('a finished workout says how it went against last time', async ({ page }) =
   await page.getByRole('button', { name: 'Save workout' }).click()
   await expect(page.getByRole('main')).toContainText('Since last time: 1 up')
   await expect(page.getByRole('main')).toContainText('1 more rep than')
+})
+
+test('each set says what to go for, and one tap sets it', async ({ page }) => {
+  await page.goto('/')
+  await addWorkouts(page, [
+    await pastWorkout(page, 'Push', 'Smith Incline Press', 5, [[set(100, 8)], [set(100, 7)]]),
+    await pastWorkout(page, 'Push', 'Dumbbell Lateral Raise', 5, [[set(20, 8)], [set(20, 8)]]),
+  ])
+  await start(page, 'Push')
+  await expect(page.getByRole('main')).toContainText('You got 8 at 100 last time. Get 8 again.')
+  await logSet(page, 'Log set 1')
+  await expect(page.getByRole('main')).toContainText('You got 7 at 100 last time.')
+  await page.getByRole('button', { name: 'Go for 8' }).click()
+  await expect(cell(page, 'reps', 'Set 2')).toHaveText('8')
+
+  await open(page, /Dumbbell Lateral Raise/)
+  await page.getByRole('button', { name: 'Go up to 22.5 × 6' }).click()
+  for (const s of ['Set 1', 'Set 2']) {
+    await expect(cell(page, 'weight', s)).toHaveText('22.5')
+    await expect(cell(page, 'reps', s)).toHaveText('6')
+  }
+})
+
+test('warm-ups are worked out from the working weight', async ({ page }) => {
+  await page.goto('/')
+  await addWorkouts(page, [await pastWorkout(page, 'Push', 'Dumbbell Lateral Raise', 5, [[set(40, 8)], [set(40, 7)]])])
+  await start(page, 'Push')
+  await open(page, /Dumbbell Lateral Raise/)
+  await page.getByRole('button', { name: 'Warm-up' }).click()
+  await expect.poll(async () => (await activeWorkout(page))?.items[3].groups.map((g) => [g.kind, g.entries[0].weight, g.entries[0].reps]))
+    .toEqual([['warmup', 20, 8], ['warmup', 30, 4], ['work', 40, 8], ['work', 40, 7]])
+  await expect(page.getByRole('button', { name: 'Log warm-up' })).toBeVisible()
+})
+
+test('the numbered strip jumps to any exercise and shows what is done', async ({ page }) => {
+  await start(page, 'Push')
+  const strip = page.getByRole('navigation', { name: 'Exercises' })
+  await logSet(page)
+  await strip.getByRole('button', { name: /^4\. / }).click()
+  await expect(page.getByRole('heading', { name: 'Dumbbell Lateral Raise' })).toBeVisible()
+  await strip.getByRole('button', { name: '1. Smith Incline Press, 1 of 2 sets' }).click()
+  await expect(page.getByRole('button', { name: 'Log set 2' })).toBeVisible()
 })

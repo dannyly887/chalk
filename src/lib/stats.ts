@@ -1,7 +1,7 @@
 import { plural } from './format'
 import { convert, fmt } from './units'
 import { dumbbellsFor } from './seed'
-import { due, isWork, slots } from './session'
+import { due, isWork, lastSession, slots } from './session'
 import type { Exercise, Load, Muscle, Routine, SetEntry, SetGroup, Side, Unit, Workout, WorkoutItem } from '../types'
 
 export const SIDES: Side[] = ['both', 'left', 'right']
@@ -131,10 +131,32 @@ export function sinceLast(now: WorkoutItem, last: WorkoutItem, unit: Unit): { di
   if (Math.abs(heavier) > 0.2) {
     return { dir: heavier > 0 ? 1 : -1, text: `${fmt(Math.abs(heavier), 1)} ${unit} ${heavier > 0 ? 'heavier' : 'lighter'}` }
   }
+  const count = (i: WorkoutItem) => i.groups.filter((g) => isWork(g) && g.entries.some((e) => e.doneAt !== null)).length
+  const sets = count(now) - count(last)
+  if (sets) return { dir: sets > 0 ? 1 : -1, text: plural(Math.abs(sets), `${sets > 0 ? 'more' : 'fewer'} set`) }
   const reps = (es: SetEntry[]) => es.reduce((n, e) => n + e.reps, 0)
   const more = reps(a) - reps(b)
   if (!more) return { dir: 0, text: 'Same' }
   return { dir: more > 0 ? 1 : -1, text: `${plural(Math.abs(more), `${more > 0 ? 'more' : 'fewer'} rep`)}` }
+}
+
+/** Every record set in a workout. `earlier` is the workouts before it, newest first. */
+export const workoutMarks = (w: Workout, earlier: Workout[], lifter: Lifter): Map<SetEntry, string> =>
+  new Map([...new Set(w.items.map((i) => i.exerciseId))].flatMap((id) =>
+    [...recordMarks(id, w, entriesOf(id, earlier).map((l) => l.entry), lifter)]))
+
+export interface Change { item: WorkoutItem; dir: -1 | 0 | 1; text: string; on: number }
+/** Each exercise in a workout against the last time it was done before. */
+export const workoutChanges = (w: Workout, earlier: Workout[], unit: Unit): Change[] =>
+  w.items.flatMap((item) => {
+    const last = lastSession(item.exerciseId, earlier)
+    const change = last && sinceLast(item, last.item, unit)
+    return change ? [{ ...change, item, on: last.workout.startedAt }] : []
+  })
+/** "2 up, 1 down, 4 the same" */
+export function tallyOf(changes: Change[]): string {
+  const n = (dir: number) => changes.filter((c) => c.dir === dir).length
+  return [n(1) && `${n(1)} up`, n(-1) && `${n(-1)} down`, n(0) && `${n(0)} the same`].filter(Boolean).join(', ')
 }
 
 export interface RecentRecord { exerciseId: string; side: Side; record: PersonalRecord }

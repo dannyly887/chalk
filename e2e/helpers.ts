@@ -60,6 +60,23 @@ export async function logSet(page: Page, name: RegExp | string = /^Log (set|left
   await page.waitForTimeout(500)
 }
 
+/** The weight or reps of a set, tapped to change it with the number pad. */
+export const cell = (page: Page, which: 'weight' | 'reps', set = 'Set 1') =>
+  page.getByRole('button', { name: new RegExp(`^${set} ${which}`) })
+
+/** Taps digits on the number pad. */
+export async function pad(page: Page, keys: string) {
+  for (const k of keys) {
+    await page.getByRole('group', { name: /^Number pad/ }).getByRole('button', { name: k === '.' ? 'Decimal point' : k, exact: true }).click()
+  }
+}
+
+/** Opens one exercise of a workout in progress from the list. */
+export async function open(page: Page, name: RegExp) {
+  await page.getByRole('button', { name: /^\d of \d+$/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name }).click()
+}
+
 export async function start(page: Page, routine: string) {
   await page.goto('/')
   await page.getByRole('list', { name: 'Routines' }).getByRole('button', { name: new RegExp(`^${routine}`) }).click()

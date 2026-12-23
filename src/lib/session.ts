@@ -1,8 +1,10 @@
 // The rules of a workout in progress. Pure functions on plain data, so they can be tested alone.
 import { uuid } from './ids'
-import { convert, fmt, type Loader } from './units'
+import { convert, type Loader } from './units'
 import { nextLoad, rigFor, sameLoad, stackLoad, toPlain, toStack, type Rig } from './stack'
-import type { Exercise, Load, Routine, SetEntry, SetGroup, Side, StackSpec, Target, Unit, Workout, WorkoutItem } from '../types'
+import type {
+  Exercise, Load, Routine, RoutineItem, SetEntry, SetGroup, Side, StackSpec, Target, Unit, Workout, WorkoutItem,
+} from '../types'
 
 export const isWork = (g: SetGroup) => g.kind === 'work' || g.kind === 'failure'
 export const isDone = (g: SetGroup) => g.entries.every((e) => e.doneAt !== null)
@@ -19,6 +21,13 @@ export function lastSession(exerciseId: string, workouts: Workout[]): { workout:
   return null
 }
 
+/** A past weight as it would be entered now: as a plate number if that is how this exercise is set up, or else plain. */
+function asEntered(old: Load, unit: Unit, rig: Rig | null): Load {
+  if (!rig) return toPlain(old, unit)
+  if (!old.stack) return toStack(old.weight, old.unit, rig.setup, rig.spec)
+  return stackLoad({ ...old.stack, plates: Math.min(old.stack.plates, rig.spec.plates) }, rig.spec)
+}
+
 function entryFor(side: Side, from: SetGroup | undefined, target: Target, unit: Unit, rig: Rig | null): SetEntry {
   let src: SetEntry | undefined
   if (from) {
@@ -27,12 +36,9 @@ function entryFor(side: Side, from: SetGroup | undefined, target: Target, unit: 
     src ??= [...from.entries].sort((a, b) => convert(a.weight, a.unit, 'kg') - convert(b.weight, b.unit, 'kg'))[0]
   }
   const old: Load = src ?? { weight: target.weight, unit: target.unit, stack: null }
-  let load = toPlain(old, unit)
-  if (rig && old.stack) load = stackLoad({ ...old.stack, plates: Math.min(old.stack.plates, rig.spec.plates) }, rig.spec)
-  else if (rig) load = toStack(old.weight, old.unit, rig.setup, rig.spec)
   return {
     side,
-    ...load,
+    ...asEntered(old, unit, rig),
     reps: src ? src.reps : target.repsMin,
     rir: null,
     doneAt: null,
@@ -136,6 +142,11 @@ export const newTarget = (unit: Unit): Target => ({ sets: 2, repsMin: 6, repsMax
 /** A working set's number, or a letter for the other kinds. */
 export const setBadge = (item: WorkoutItem, g: SetGroup): string =>
   ({ warmup: 'W', drop: 'D', failure: 'F', work: String(item.groups.filter(isWork).indexOf(g) + 1) })[g.kind]
+/** Working sets logged, out of how many. */
+export function setsDone(i: WorkoutItem): { done: number; all: number } {
+  const work = i.groups.filter(isWork)
+  return { done: work.filter(isDone).length, all: work.length }
+}
 export const itemDone = (i: WorkoutItem): boolean => i.groups.length > 0 && i.groups.every(isDone)
 
 export interface Cursor { itemId: string; groupId: string; side: Side }
@@ -160,18 +171,25 @@ export function find(w: Workout, c: Cursor | null) {
   return item && group && entry ? { item, group, entry } : null
 }
 
-/** Change a weight. Later sets still to do that had the same one follow along. */
-export function setLoad(item: WorkoutItem, group: SetGroup, entry: SetEntry, load: Load) {
+/**
+ * Change a weight. Later sets still to do that had the same one follow along, and are returned.
+ * Passing those back in keeps to the same sets while a number is typed digit by digit.
+ */
+export function setLoad(item: WorkoutItem, group: SetGroup, entry: SetEntry, load: Load, following?: SetEntry[]): SetEntry[] {
   const before: Load = { weight: entry.weight, unit: entry.unit, stack: entry.stack }
   const put = (e: SetEntry) => Object.assign(e, { weight: load.weight, unit: load.unit, stack: load.stack && { ...load.stack } })
   put(entry)
-  if (entry.doneAt !== null) return
+  if (entry.doneAt !== null) return []
+  if (following) { following.forEach(put); return following }
+  const same: SetEntry[] = []
   let passed = false
   for (const g of item.groups) {
     if (g === group || g.id === group.id) passed = true
     if (!passed || (g.kind === 'warmup') !== (group.kind === 'warmup')) continue
-    for (const e of g.entries) if (e.doneAt === null && sameLoad(e, before)) put(e)
+    for (const e of g.entries) if (e !== entry && e.doneAt === null && sameLoad(e, before)) same.push(e)
   }
+  same.forEach(put)
+  return same
 }
 
 export function setSides(item: WorkoutItem, unilateral: boolean) {
@@ -182,31 +200,51 @@ export function setSides(item: WorkoutItem, unilateral: boolean) {
   }
 }
 
-export function addSet(
-  item: WorkoutItem,
-  unilateral: boolean,
-  unit: Unit,
-  loads: Loader,
-  kind: 'work' | 'warmup' = 'work',
-  rig: Rig | null = null,
-): SetGroup {
-  if (kind === 'work') {
-    const from = item.groups.filter((g) => g.kind !== 'warmup').at(-1)
-    const g = newGroup('work', from, item.target, unilateral, unit, rig)
-    item.groups.push(g)
+export function addSet(item: WorkoutItem, unilateral: boolean, unit: Unit, rig: Rig | null = null): SetGroup {
+  const from = item.groups.filter((g) => g.kind !== 'warmup').at(-1)
+  const g = newGroup('work', from, item.target, unilateral, unit, rig)
+  item.groups.push(g)
+  return g
+}
+
+/** Share of the working weight, and reps. */
+const WARMUPS = [[0.5, 8], [0.75, 4]]
+/**
+ * Adds warm-ups before the first set to do, worked out from its weight and rounded to weights you have.
+ * A light lift may only have room for one. Once there are some, it adds one more like the last.
+ */
+export function addWarmups(item: WorkoutItem, unilateral: boolean, unit: Unit, loads: Loader, rig: Rig | null = null): SetGroup[] {
+  const work = item.groups.find((g) => g.kind !== 'warmup')
+  const prior = item.groups.filter((g) => g.kind === 'warmup').at(-1)
+  const make = (from: SetGroup | undefined, share: number, reps?: number) => {
+    const g = newGroup('warmup', from, item.target, unilateral, unit, rig)
+    for (const e of g.entries) {
+      if (reps) e.reps = reps
+      if (share === 1) continue
+      if (e.stack && rig) {
+        const plates = Math.max(1, Math.round(e.stack.plates * share))
+        Object.assign(e, stackLoad({ ...e.stack, plates, addon: false }, rig.spec))
+      } else e.weight = loads.snap(e.weight * share)
+    }
     return g
   }
-  const work = item.groups.find((g) => g.kind !== 'warmup')
-  const g = newGroup('warmup', work, item.target, unilateral, unit, rig)
-  for (const e of g.entries) {
-    if (e.stack && rig) {
-      const plates = Math.max(1, Math.round(e.stack.plates / 2))
-      Object.assign(e, stackLoad({ ...e.stack, plates, addon: false }, rig.spec))
-    } else e.weight = loads.snap(e.weight * 0.5)
+  let out: SetGroup[] = []
+  if (prior) out = [make(prior, 1)]
+  else {
+    let below = 0
+    const full = make(work, 1).entries[0].weight
+    for (const [share, reps] of WARMUPS) {
+      const g = make(work, share, reps)
+      const { weight } = g.entries[0]
+      if (weight <= below || weight >= full) continue
+      below = weight
+      out.push(g)
+    }
+    if (!out.length) out = [make(work, 1, WARMUPS[1][1])]
   }
   const at = item.groups.findIndex((x) => !hasDone(x) && x.kind !== 'warmup')
-  item.groups.splice(at < 0 ? item.groups.length : at, 0, g)
-  return g
+  item.groups.splice(at < 0 ? item.groups.length : at, 0, ...out)
+  return out
 }
 
 /**
@@ -295,55 +333,71 @@ export function logged(w: Workout): Workout {
   return { ...w, items }
 }
 
-export interface Suggestion {
-  kind: 'weight' | 'reps'
-  /** Reps may pass the top of the range, because there is no heavier weight to move to. */
-  open?: boolean
-  text: string
+export interface Goal {
+  load: Load
+  reps: number
+  /** Time for more weight, rather than one more rep. */
+  heavier: boolean
 }
 
 /**
- * Double progression. Every working set at the top of the range: add weight.
- * Otherwise: one more rep.
+ * What to aim for on one set, from the matching set last time. Double progression:
+ * every working set at the top of the range means more weight, otherwise one more rep.
  */
-export function suggest(
+export function goalFor(
+  item: WorkoutItem,
+  group: SetGroup,
+  side: Side,
   last: WorkoutItem | null,
-  target: Target,
   ex: Exercise,
   loads: Loader,
   unit: Unit,
-  spec: StackSpec | null = null,
-  todo?: SetGroup[],
-): Suggestion | null {
-  const work = last?.groups.filter(isWork) ?? []
-  if (!work.length) return null
-  const entries = work.flatMap((g) => g.entries)
-  const top = work.length >= target.sets && entries.every((e) => e.reps >= target.repsMax)
-  const bodyweight = ex.equipment === 'bodyweight' && entries.every((e) => e.weight === 0)
-  if (bodyweight) return { kind: 'reps', open: true, text: 'One more rep than last time' }
-  if (!top) return { kind: 'reps', text: 'Same weight, one more rep' }
-  // Worded from the sets about to be done, which may be entered differently than last time.
-  const now: Load[] = (todo?.filter(isWork).flatMap((g) => g.entries) ?? entries).map((e) => (e.stack && spec ? e : toPlain(e, unit)))
-  const from = now.reduce((a, b) => (convert(b.weight, b.unit, 'kg') > convert(a.weight, a.unit, 'kg') ? b : a))
-  const to = nextLoad(from, loads, spec)
-  if (to.weight <= from.weight) return { kind: 'reps', open: true, text: 'Already at the heaviest setting. One more rep' }
-  const what = `${to.stack ? `plate ${to.stack.plates}, ` : ''}${fmt(convert(to.weight, to.unit, unit), 1)} ${unit}`
-  const step = now.every((l) => sameLoad(l, from)) ? `Go up to ${what}` : 'Go up one step'
-  return { kind: 'weight', text: `${step}, back to ${target.repsMin} ${target.repsMin === 1 ? 'rep' : 'reps'}` }
+  rig: Rig | null = null,
+): Goal | null {
+  const was = previous(item, group, side, last)
+  if (!last || !was || !isWork(group)) return null
+  const { sets, repsMin, repsMax } = item.target
+  const load = asEntered(was, unit, rig)
+  const work = last.groups.filter(isWork)
+  const top = work.length >= sets && work.every((g) => g.entries.every((e) => e.reps >= repsMax))
+  if (!top) return { load, reps: was.reps < repsMax ? was.reps + 1 : was.reps, heavier: false }
+  const next = nextLoad(load, loads, rig?.spec ?? null)
+  // With nothing added, or nothing heavier to move to, reps may pass the top of the range.
+  if ((ex.equipment === 'bodyweight' && was.weight === 0) || next.weight <= load.weight) return { load, reps: was.reps + 1, heavier: false }
+  return { load: next, reps: repsMin, heavier: true }
 }
 
-export function applySuggestion(item: WorkoutItem, s: Suggestion, loads: Loader, spec: StackSpec | null = null) {
-  for (const g of item.groups) {
-    if (!isWork(g)) continue
-    for (const e of g.entries) {
-      if (e.doneAt !== null) continue
-      if (s.kind === 'weight') {
-        Object.assign(e, nextLoad(e, loads, spec))
-        e.reps = item.target.repsMin
-      } else if (s.kind === 'reps') {
-        e.reps = s.open ? e.reps + 1 : Math.max(e.reps, Math.min(e.reps + 1, item.target.repsMax))
-      }
-    }
+/** Sets this set to its goal. More weight carries on to the later sets that had the same one. */
+export function useGoal(item: WorkoutItem, group: SetGroup, entry: SetEntry, goal: Goal) {
+  const same = setLoad(item, group, entry, goal.load)
+  for (const e of goal.heavier ? [entry, ...same] : [entry]) e.reps = goal.reps
+}
+
+export interface RoutineChanges { items: RoutineItem[]; swaps: number; sets: number; added: number }
+/** What the routine would become if it kept today's swaps, extra sets and extra exercises. null if nothing differs. */
+export function changesToKeep(routine: Routine, w: Workout): RoutineChanges | null {
+  const count = (i: WorkoutItem) => i.groups.filter((g) => isWork(g) && hasDone(g)).length
+  const done = w.items.filter(count)
+  const planned = new Set(routine.items.map((i) => i.exerciseId))
+  const out: RoutineChanges = { items: [], swaps: 0, sets: 0, added: 0 }
+  const used = new Set<WorkoutItem>()
+  for (const slot of routine.items) {
+    const same = done.find((i) => i.exerciseId === slot.exerciseId && !used.has(i))
+    // Swapped halfway, with sets logged on both: the planned exercise stays.
+    const swapped = same ? undefined : done.find((i) => i.swappedFrom === slot.exerciseId && !planned.has(i.exerciseId) && !used.has(i))
+    const now = same ?? swapped
+    if (!now) { out.items.push({ ...slot }); continue }
+    used.add(now)
+    const extra = Math.max(0, count(now) - slot.sets)
+    if (swapped) out.swaps++
+    out.sets += extra
+    // A planned weight means nothing on a different exercise.
+    out.items.push({ ...slot, sets: slot.sets + extra, ...(swapped ? { exerciseId: now.exerciseId, weight: 0 } : {}) })
   }
+  for (const i of done) {
+    if (used.has(i) || i.swappedFrom || planned.has(i.exerciseId)) continue
+    out.added++
+    out.items.push({ ...pickTarget(i.target), id: uuid(), exerciseId: i.exerciseId, restSec: i.restSec, sets: count(i) })
+  }
+  return out.swaps + out.sets + out.added ? out : null
 }
-

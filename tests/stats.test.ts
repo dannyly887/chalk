@@ -140,6 +140,7 @@ describe('against last time', () => {
     expect(sinceLast(of(entry(95, 12), entry(95, 12)), last, 'lb')).toEqual({ dir: -1, text: '5 lb lighter' })
     expect(sinceLast(of(entry(100, 8), entry(100, 8)), last, 'lb')).toEqual({ dir: 1, text: '1 more rep' })
     expect(sinceLast(of(entry(100, 7), entry(100, 6)), last, 'lb')).toEqual({ dir: -1, text: '2 fewer reps' })
+    expect(sinceLast(of(entry(100, 8)), last, 'lb')).toEqual({ dir: -1, text: '1 fewer set' })
     expect(sinceLast(of(entry(100, 7), entry(100, 8)), last, 'lb')).toEqual({ dir: 0, text: 'Same' })
   })
   it('ignores warm-ups and unit rounding, and does not compare one arm with two', () => {

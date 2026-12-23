@@ -4,30 +4,23 @@ import { useRouter } from 'vue-router'
 import { exercise, exerciseName, lifter, loadsFor, removeWithUndo, save, state, toast, unit } from '../store'
 import { duration, load, longDate, plural, setNote, shortDate } from '../lib/format'
 import { fmt } from '../lib/units'
-import { lastSession } from '../lib/session'
 import { reform, toPlain, toStack } from '../lib/stack'
-import { entriesOf, recordMarks, sinceLast, summary } from '../lib/stats'
+import { dumbbells, summary, tallyOf, workoutChanges, workoutMarks } from '../lib/stats'
 import type { SetEntry, SetGroup, StackSetup, Workout, WorkoutItem } from '../types'
 import Icon from '../components/Icon.vue'
-import SetEditor from '../components/SetEditor.vue'
+import LoadSetup from '../components/LoadSetup.vue'
+import SetFields, { type Field } from '../components/SetFields.vue'
+import SetPad from '../components/SetPad.vue'
 import Sheet from '../components/Sheet.vue'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
 const w = computed(() => state.workouts.find((x) => x.id === props.id))
 const earlier = computed(() => state.workouts.filter((x) => x.startedAt < (w.value?.startedAt ?? 0)))
-const marks = computed(() => new Map([...new Set(w.value?.items.map((i) => i.exerciseId))].flatMap((id) =>
-  (w.value ? [...recordMarks(id, w.value, entriesOf(id, earlier.value).map((l) => l.entry), lifter)] : []))))
-/** Each exercise against the last time it was done before this workout. */
-const changes = computed(() => new Map(w.value?.items.flatMap((i) => {
-  const last = lastSession(i.exerciseId, earlier.value)
-  const change = last && sinceLast(i, last.item, unit.value)
-  return change ? [[i.id, { ...change, on: last.workout.startedAt }] as const] : []
-})))
-const tally = computed(() => {
-  const n = (dir: number) => [...changes.value.values()].filter((c) => c.dir === dir).length
-  return [n(1) && `${n(1)} up`, n(-1) && `${n(-1)} down`, n(0) && `${n(0)} the same`].filter(Boolean).join(', ')
-})
+const marks = computed(() => (w.value ? workoutMarks(w.value, earlier.value, lifter) : new Map<SetEntry, string>()))
+const since = computed(() => (w.value ? workoutChanges(w.value, earlier.value, unit.value) : []))
+const changes = computed(() => new Map(since.value.map((c) => [c.item.id, c])))
+const tally = computed(() => tallyOf(since.value))
 const editLabel = (i: WorkoutItem, e: SetEntry) => [
   `Edit ${e.side === 'both' ? '' : e.side} ${load(e, unit.value, exercise(i.exerciseId))} times ${e.reps}`,
   marks.value.has(e) && `PR: ${marks.value.get(e)}`,
@@ -37,10 +30,14 @@ const at = computed(() => state.gyms.find((g) => g.id === w.value?.gymId))
 
 const editing = ref<{ item: WorkoutItem; group: SetGroup; entry: SetEntry } | null>(null)
 const draft = ref<SetEntry | null>(null)
+const field = ref<Field>('reps')
+const typed = ref<string | null>(null)
 const ex = computed(() => (editing.value ? exercise(editing.value.item.exerciseId) : undefined))
 function edit(item: WorkoutItem, group: SetGroup, entry: SetEntry) {
   editing.value = { item, group, entry }
   draft.value = JSON.parse(JSON.stringify(entry))
+  field.value = 'reps'
+  typed.value = null
 }
 function setMode(setup: StackSetup | null) {
   const e = draft.value
@@ -129,20 +126,40 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
   </main>
 
   <Sheet v-if="editing && draft" :title="exerciseName(editing.item.exerciseId)" @close="editing = null">
-    <SetEditor
+    <div class="fields">
+      <span class="muted">{{ unit }}{{ dumbbells(ex, draft.side) === 2 ? ' each' : '' }}</span><span class="muted">Reps</span>
+      <SetFields
+        :entry="draft"
+        :exercise="ex"
+        name="This set"
+        :field="field"
+        :draft="typed"
+        @pick="field = $event"
+      />
+    </div>
+    <LoadSetup
       :entry="draft"
       :exercise="ex"
       :spec="at?.stack ?? null"
-      :loads="loadsFor(ex, at)"
       @load="Object.assign(draft, $event)"
       @mode="setMode"
-      @reps="draft.reps = $event"
     />
-    <button class="btn main" @click="apply">Save set</button>
+    <SetPad
+      v-model:field="field"
+      v-model:draft="typed"
+      :entry="draft"
+      :spec="at?.stack ?? null"
+      :loads="loadsFor(ex, at)"
+      @load="Object.assign(draft, $event)"
+      @reps="draft.reps = $event"
+    >
+      <button class="btn main" @click="apply">Save set</button>
+    </SetPad>
     <button class="btn line danger" @click="dropEntry">Remove set</button>
   </Sheet>
 </template>
 <style scoped>
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s2); text-align: center; font-size: var(--t2); }
 .tally { font: 600 var(--t4)/1.2 var(--text); }
 .tally .pr { font-size: var(--t3); white-space: nowrap; }
 .change { font-size: var(--t2); font-weight: 600; margin: calc(-1 * var(--s2)) 0 var(--s2); }

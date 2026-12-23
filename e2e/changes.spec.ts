@@ -26,7 +26,7 @@ test('reordering keeps the logged sets and leaves the routine alone', async ({ p
   await page.getByRole('button', { name: 'Reorder' }).click()
   await page.getByRole('button', { name: 'Move Smith Incline Press down' }).click()
   await expect.poll(async () => (await activeWorkout(page))?.items[1].groups[0].entries[0].doneAt).toBeTruthy()
-  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await expect(page.getByRole('button', { name: 'Log set 2' })).toBeVisible()
   expect(await routine()).toEqual(planned)

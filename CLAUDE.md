@@ -31,14 +31,18 @@ Used on a phone, mid-workout, one-handed. Pushing `main` publishes the live app.
 
 - Dark first, light follows the phone. Colours, spacing, type and radius come from the tokens at the
   top of `src/style.css`. No one-off values where a token fits.
-- Yellow (`--act`) means "do this next" or "you are here". One yellow button per screen.
+- The palette is MacroFactor's: near-black greys, white for the main action (`--act`), green for done and PRs,
+  yellow (`--alert`) for rest being over and things to deal with. One white main button per screen.
 - After a set is logged, Undo sits in the rest bar. Pop-up messages must never cover the next set.
 - Green `PR` marks a set that beat every earlier one. `recordMarks` in `stats.ts` decides.
 - Flat rows with hairlines, not boxed cards. No gradients, emoji, confetti, streaks or pep talk.
 - Touch targets are 48px or more; main actions sit at the bottom in `.cta` with `v-bottom-bar`.
-- Numbers use `.num`. Weights and reps are the largest thing on the workout screen.
+- Type is compact: 20px titles, 16px sets and buttons, 15px body. Form fields stay at 16px, or iPhones zoom in.
+- Numbers use `.num`. Weight and reps are tapped in the set's row and changed with `SetPad`, never the phone keyboard.
 - The workout screen always shows exercise, set, weight, reps and last time. Matching last time is one tap.
+- Each set says what to go for. `goalFor` in `session.ts` decides, and it never changes a number until tapped.
+- Finishing never edits the routine unless “Keep today’s changes” is switched on. `changesToKeep` works out what differs.
 - A chart needs a sentence that answers its question. Leave out numbers nobody acts on.
-- Left is blue, right is orange and dashed, and both are always labelled.
+- Left is blue, right is coral and dashed, and both are always labelled.
 - Plain labels in sentence case. Every list has an empty state that says what to do.
 - Check 375px first, then 320px and 1440px, in dark and light, with visible keyboard focus.

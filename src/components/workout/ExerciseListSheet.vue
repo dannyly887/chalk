@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { exerciseName } from '../../store'
 import { plural } from '../../lib/format'
-import { isDone, isWork, itemDone } from '../../lib/session'
+import { itemDone, setsDone } from '../../lib/session'
 import type { WorkoutItem } from '../../types'
 import Icon from '../Icon.vue'
 import Sheet from '../Sheet.vue'
@@ -11,8 +11,7 @@ defineProps<{ items: WorkoutItem[]; current: WorkoutItem | null }>()
 const emit = defineEmits<{ close: []; jump: [WorkoutItem]; move: [from: number, to: number]; add: [] }>()
 const ordering = ref(false)
 
-const progress = (i: WorkoutItem) =>
-  `${i.groups.filter((g) => isWork(g) && isDone(g)).length} of ${plural(i.groups.filter(isWork).length, 'set')}`
+const progress = (i: WorkoutItem) => `${setsDone(i).done} of ${plural(setsDone(i).all, 'set')}`
 </script>
 <template>
   <Sheet title="Exercises" @close="emit('close')">

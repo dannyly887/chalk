@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applySuggestion, buildGroups, buildItem, setLoad, suggest } from '../src/lib/session'
+import { addWarmups, buildGroups, buildItem, goalFor, setLoad, useGoal } from '../src/lib/session'
 import { reform, stackLoad, stackWeight, toPlain, toStack } from '../src/lib/stack'
 import { CENTR_3 } from '../src/lib/seed'
 import { loader } from '../src/lib/units'
@@ -43,18 +43,23 @@ describe('weight stacks', () => {
     expect(i.groups.map((g) => [g.entries[0].stack!.plates, g.entries[0].weight])).toEqual([[6, 30], [6, 30]])
     expect(i.groups[0].entries[0].stack).not.toBe(i.groups[1].entries[0].stack)
   })
-  it('suggests the next pin and stops at the last one', () => {
+  it('aims for the next pin and stops at the last one', () => {
     const t = target({ sets: 1 })
     const go = (p: number) => {
       const last = item([group([pinned(use(p), 12)])])
-      const i = item(buildGroups(t, false, last, 'lb', { spec: CENTR_3, setup: cable.stack! }))
-      const s = suggest(last, t, cable, five, 'lb', CENTR_3, i.groups)!
-      applySuggestion(i, s, five, CENTR_3)
-      return { text: s.text, e: i.groups[0].entries[0] }
+      const rig = { spec: CENTR_3, setup: use(1) }
+      const i = item(buildGroups(t, false, last, 'lb', rig), { target: t })
+      const [g] = i.groups
+      useGoal(i, g, g.entries[0], goalFor(i, g, 'both', last, cable, five, 'lb', rig)!)
+      return g.entries[0]
     }
-    expect(go(7).text).toBe('Go up to plate 8, 40 lb, back to 8 reps')
-    expect(go(7).e).toMatchObject({ weight: 40, reps: 8, stack: { plates: 8 } })
-    expect(go(16).e).toMatchObject({ weight: 80, reps: 13, stack: { plates: 16 } })
+    expect(go(7)).toMatchObject({ weight: 40, reps: 8, stack: { plates: 8 } })
+    expect(go(16)).toMatchObject({ weight: 80, reps: 13, stack: { plates: 16 } })
+  })
+  it('works out warm-up pins from the working pin', () => {
+    const rig = { spec: CENTR_3, setup: use(1) }
+    const i = item(buildGroups(target({ sets: 1 }), false, item([group([pinned(use(8, { addon: true }), 8)])]), 'lb', rig))
+    expect(addWarmups(i, false, 'lb', five, rig).map((g) => g.entries[0].stack)).toEqual([use(4), use(6)])
   })
 })
 

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Exercise, Workout } from '../src/types'
-import { activeWorkout, addWorkouts, loggedSets, logSet, pastWorkout, set, start, table } from './helpers'
+import { activeWorkout, addWorkouts, cell, loggedSets, logSet, open, pad, pastWorkout, set, start, table } from './helpers'
 
 test('a double tap on Log saves one set', async ({ page }) => {
   await start(page, 'Push')
@@ -13,26 +13,29 @@ test('a double tap on Log saves one set', async ({ page }) => {
 
 test('asks for a weight before logging 0 lb, and never logs 0 reps', async ({ page }) => {
   await start(page, 'Push')
-  await page.getByRole('button', { name: /0 of 7/ }).click()
-  await page.getByRole('dialog').getByRole('button', { name: /Dumbbell Lateral Raise/ }).click()
+  await open(page, /Dumbbell Lateral Raise/)
   await page.getByRole('button', { name: 'Log set 1' }).click()
-  await expect(page.getByLabel('Weight', { exact: true }).getByRole('textbox')).toBeFocused()
+  await expect(page.getByText('Enter a weight first.')).toBeVisible()
+  await expect(cell(page, 'weight')).toHaveAttribute('aria-pressed', 'true')
   expect(loggedSets(await activeWorkout(page))).toHaveLength(0)
 
-  await page.getByLabel('Reps', { exact: true }).getByRole('textbox').fill('0')
-  await page.keyboard.press('Enter')
-  await expect(page.getByLabel('Reps', { exact: true }).getByRole('textbox')).toHaveValue('1')
+  await cell(page, 'reps').click()
+  await pad(page, '0')
+  await expect(cell(page, 'reps')).toHaveText('6')
 })
 
-test('uses a typed weight even if the field never loses focus', async ({ page }) => {
+test('a tick logs its set, and a second tick takes it back', async ({ page }) => {
+  await page.goto('/')
+  await addWorkouts(page, [await pastWorkout(page, 'Push', 'Smith Incline Press', 5, [[set(100, 7)], [set(100, 6)]])])
   await start(page, 'Push')
-  await page.getByRole('button', { name: /0 of 7/ }).click()
-  await page.getByRole('dialog').getByRole('button', { name: /Dumbbell Lateral Raise/ }).click()
-  await page.getByLabel('Weight', { exact: true }).getByRole('textbox').click()
-  await page.keyboard.type('22.5')
-  // A scripted click does not move focus, like a phone that keeps the keyboard open.
-  await page.getByRole('button', { name: 'Log set 1' }).evaluate((b: HTMLElement) => b.click())
-  await expect.poll(async () => loggedSets(await activeWorkout(page))[0]?.weight).toBe(22.5)
+  const tick = page.getByRole('button', { name: 'Set 2 done' })
+  await tick.click()
+  await expect(tick).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(async () => loggedSets(await activeWorkout(page)).map((e) => e.reps)).toEqual([6])
+  await expect(page.getByRole('button', { name: 'Log set 1' })).toBeVisible()
+  await tick.click()
+  await expect.poll(async () => loggedSets(await activeWorkout(page))).toHaveLength(0)
+  await expect(page.getByRole('timer')).toBeHidden()
 })
 
 test('removing sets from a past workout can be undone, down to the last one', async ({ page }) => {

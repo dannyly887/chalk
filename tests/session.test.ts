@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addSet, applySuggestion, nextInRotation, buildGroups, buildItem, logged, nextUp, previous, setLoad, setSides, startWorkout, suggest, swapItem, swapRoutine } from '../src/lib/session'
+import { addWarmups, changesToKeep, goalFor, nextInRotation, buildGroups, buildItem, logged, nextUp, previous, setLoad, setSides, startWorkout, swapItem, swapRoutine, useGoal } from '../src/lib/session'
 import { convertLoad, loader, showWeight, stepTo } from '../src/lib/units'
 import { SELECTTECH_552 } from '../src/lib/seed'
 import type { SetGroup } from '../src/types'
@@ -88,11 +88,29 @@ describe('logging', () => {
     setSides(i, false)
     expect(i.groups[1].entries).toHaveLength(1)
   })
-  it('adds a warm-up at half weight before the first set to do', () => {
+  it('works out warm-ups from the working weight, before the first set to do', () => {
     const i = item(buildGroups(target({ weight: 135 }), false, null, 'lb'))
-    const g = addSet(i, false, 'lb', five, 'warmup')
-    expect(i.groups[0]).toBe(g)
-    expect(g.entries[0].weight).toBe(70)
+    addWarmups(i, false, 'lb', five)
+    expect(flat(i.groups).slice(0, 3)).toEqual([[['both', 70, 8]], [['both', 100, 4]], [['both', 135, 8]]])
+    addWarmups(i, false, 'lb', five)
+    expect(i.groups.map((g) => g.kind)).toEqual(['warmup', 'warmup', 'warmup', 'work', 'work', 'work'])
+    expect(flat(i.groups)[2]).toEqual([['both', 100, 4]])
+  })
+  it('skips warm-ups that round to the same weight, and always gives at least one', () => {
+    const warm = (weight: number) => {
+      const i = item(buildGroups(target({ sets: 1, weight }), false, null, 'lb'))
+      return flat(addWarmups(i, false, 'lb', five))
+    }
+    expect(warm(10)).toEqual([[['both', 5, 8]]])
+    expect(warm(0)).toEqual([[['both', 0, 4]]])
+  })
+  it('keeps to the same later sets while a weight is typed', () => {
+    const i = item([60, 60, 5].map((n) => group([entry(n, 8, 'both', { doneAt: null })])))
+    const [g] = i.groups
+    const lb = (weight: number) => ({ weight, unit: 'lb' as const, stack: null })
+    const follow = setLoad(i, g, g.entries[0], lb(5))
+    setLoad(i, g, g.entries[0], lb(52.5), follow)
+    expect(i.groups.map((x) => x.entries[0].weight)).toEqual([52.5, 52.5, 5])
   })
   it('drops everything not done when finishing', () => {
     const w = workout([item([group([entry(1, 1, 'left'), entry(1, 1, 'right', { doneAt: null })]), group([entry(1, 1, 'both', { doneAt: null })])]), item([group([entry(1, 1, 'both', { doneAt: null })])])])
@@ -140,31 +158,58 @@ describe('swapping', () => {
   })
 })
 
-describe('suggestions', () => {
+describe('goal for each set', () => {
   const sets = (...reps: number[]) => item(reps.map((r) => group([entry(100, r)])))
-  it('says nothing without history', () => expect(suggest(null, target(), ex(), five, 'lb')).toBeNull())
+  const goals = (last: ReturnType<typeof item> | null, t = target(), loads = five) => {
+    const i = item(buildGroups(t, false, last, 'lb'), { target: t })
+    return i.groups.map((g) => goalFor(i, g, 'both', last, ex(), loads, 'lb'))
+  }
+  it('says nothing without history', () => expect(goals(null)[0]).toBeNull())
   it('adds weight only when every set reaches the top', () => {
-    expect(suggest(sets(12, 12, 12), target(), ex(), five, 'lb')?.kind).toBe('weight')
-    expect(suggest(sets(12, 12, 11), target(), ex(), five, 'lb')?.kind).toBe('reps')
-    expect(suggest(sets(12, 12), target(), ex(), five, 'lb')?.kind).toBe('reps')
+    expect(goals(sets(12, 12, 12))[0]).toMatchObject({ heavier: true, load: { weight: 105 }, reps: 8 })
+    expect(goals(sets(12, 12, 11)).map((g) => [g?.heavier, g?.reps])).toEqual([[false, 12], [false, 12], [false, 12]])
+    expect(goals(sets(12, 12)).map((g) => g?.heavier)).toEqual([false, false, undefined])
   })
+  it('asks for one more rep than that same set last time', () =>
+    expect(goals(sets(10, 9, 8)).map((g) => g?.reps)).toEqual([11, 10, 9]))
   it('needs both sides to reach the top', () => {
-    const l = item([group([entry(30, 12, 'left'), entry(30, 10, 'right')])])
-    expect(suggest(l, target({ sets: 1 }), ex(), five, 'lb')?.kind).toBe('reps')
+    const last = item([group([entry(30, 12, 'left'), entry(30, 10, 'right')])])
+    const i = item(buildGroups(target({ sets: 1 }), true, last, 'lb'), { target: target({ sets: 1 }) })
+    expect(goalFor(i, i.groups[0], 'right', last, ex(), five, 'lb')).toMatchObject({ heavier: false, reps: 11 })
   })
   it('ignores warm-ups', () => {
-    const l = item([group([entry(45, 5)], 'warmup'), group([entry(100, 12)])])
-    expect(suggest(l, target({ sets: 1 }), ex(), five, 'lb')?.kind).toBe('weight')
+    const last = item([group([entry(45, 5)], 'warmup'), group([entry(100, 12)])])
+    expect(goals(last, target({ sets: 1 }))).toMatchObject([null, { heavier: true }])
   })
-  it('changes only working sets still to do', () => {
-    const i = item([group([entry(100, 12)]), ...buildGroups(target({ sets: 2 }), false, sets(12, 12), 'lb')])
-    applySuggestion(i, { kind: 'weight', text: '' }, loader(2.5, 'lb'))
-    expect(flat(i.groups)).toEqual([[['both', 100, 12]], [['both', 102.5, 8]], [['both', 102.5, 8]]])
+  it('moves later sets along with more weight, but one more rep is for this set', () => {
+    const up = item(buildGroups(target({ sets: 2 }), false, sets(12, 12), 'lb'), { target: target({ sets: 2 }) })
+    useGoal(up, up.groups[0], up.groups[0].entries[0], goalFor(up, up.groups[0], 'both', sets(12, 12), ex(), five, 'lb')!)
+    expect(flat(up.groups)).toEqual([[['both', 105, 8]], [['both', 105, 8]]])
+    const rep = item(buildGroups(target({ sets: 2 }), false, sets(9, 9), 'lb'), { target: target({ sets: 2 }) })
+    useGoal(rep, rep.groups[0], rep.groups[0].entries[0], goalFor(rep, rep.groups[0], 'both', sets(9, 9), ex(), five, 'lb')!)
+    expect(flat(rep.groups)).toEqual([[['both', 100, 10]], [['both', 100, 9]]])
   })
-  it('never lowers reps or passes the top of the range', () => {
-    const i = item(buildGroups(target({ sets: 2 }), false, sets(12, 9), 'lb'))
-    applySuggestion(i, { kind: 'reps', text: '' }, five)
-    expect(i.groups.map((g) => g.entries[0].reps)).toEqual([12, 10])
+})
+
+describe('keeping today’s changes', () => {
+  const slot = (exerciseId: string, sets = 2) => ({ ...target({ sets }), id: 's-' + exerciseId, exerciseId, restSec: 90 })
+  const routine = { id: 'r', name: 'Push', items: [slot('press'), slot('fly')], position: 0, alternateOf: null, updatedAt: 1, deleted: false }
+  const did = (exerciseId: string, sets: number, swappedFrom: string | null = null) =>
+    item(Array.from({ length: sets }, () => group([entry(50, 8)])), { exerciseId, swappedFrom })
+  it('finds nothing in a workout that followed the plan or fell short of it', () => {
+    expect(changesToKeep(routine, workout([did('press', 2), did('fly', 2)]))).toBeNull()
+    expect(changesToKeep(routine, workout([did('press', 1)]))).toBeNull()
+  })
+  it('keeps swaps, extra sets and added exercises, and drops a weight planned for the old exercise', () => {
+    const got = changesToKeep(routine, workout([did('press', 3), did('dbfly', 2, 'fly'), did('curl', 2)]))
+    expect(got).toMatchObject({ swaps: 1, sets: 1, added: 1 })
+    expect(got?.items.map((i) => [i.exerciseId, i.sets, i.weight])).toEqual([['press', 3, 100], ['dbfly', 2, 0], ['curl', 2, 100]])
+  })
+  it('leaves the plan alone when an exercise was swapped halfway, and ignores sets not done', () => {
+    expect(changesToKeep(routine, workout([did('press', 2), did('fly', 1), did('dbfly', 1, 'fly')]))).toBeNull()
+    const open = did('press', 2)
+    open.groups.push(group([entry(50, 8, 'both', { doneAt: null })]))
+    expect(changesToKeep(routine, workout([open]))).toBeNull()
   })
 })
 
@@ -175,15 +220,14 @@ describe('real dumbbells', () => {
     expect([rack.down(52.5), rack.down(25), rack.down(5), rack.down(0)]).toEqual([50, 22.5, 0, 0])
     expect(rack.snap(26)).toBe(25)
   })
-  it('suggests the next setting, and reps once there is nothing heavier', () => {
-    const done = (w: number) => item([group([entry(w, 12)])])
-    const t = target({ sets: 1 })
-    expect(suggest(done(50), t, ex(), rack, 'lb')?.text).toContain('52.5 lb')
-    const s = suggest(done(52.5), t, ex(), rack, 'lb')!
-    expect(s).toMatchObject({ kind: 'reps', open: true })
-    const i = item(buildGroups(t, false, done(52.5), 'lb'))
-    applySuggestion(i, s, rack)
-    expect(i.groups[0].entries[0]).toMatchObject({ weight: 52.5, reps: 13 })
+  it('aims for the next setting, and for reps once there is nothing heavier', () => {
+    const goal = (w: number) => {
+      const last = item([group([entry(w, 12)])])
+      const i = item(buildGroups(target({ sets: 1 }), false, last, 'lb'), { target: target({ sets: 1 }) })
+      return goalFor(i, i.groups[0], 'both', last, ex(), rack, 'lb')
+    }
+    expect(goal(50)).toMatchObject({ load: { weight: 52.5 }, reps: 8, heavier: true })
+    expect(goal(52.5)).toMatchObject({ load: { weight: 52.5 }, reps: 13, heavier: false })
   })
 })
 

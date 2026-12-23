@@ -6,21 +6,25 @@ import { vBottomBar } from '../bottomBar'
 import { startRest, stopRest } from '../rest'
 import { load, repRange } from '../lib/format'
 import {
-  addSet, applySuggestion, buildGroups, buildItem, find, hasDone, isDone, isWork, itemDone, lastSession, newTarget, nextUp, setBadge,
-  setLoad, setSides, suggest, swapItem, swapRoutine, type Cursor,
+  addSet, addWarmups, buildItem, find, goalFor, hasDone, isDone, isWork, itemDone, lastSession, newTarget, nextUp, previous, setBadge,
+  setLoad, setSides, swapItem, swapRoutine, useGoal, type Cursor,
 } from '../lib/session'
 import { reform, rigFor, toPlain, toStack } from '../lib/stack'
+import { convert } from '../lib/units'
 import { entriesOf, recordMarks } from '../lib/stats'
 import type { Load, SetEntry, SetGroup, SetKind, Side, StackSetup, WorkoutItem } from '../types'
 import ExerciseHistory from '../components/ExerciseHistory.vue'
 import ExercisePicker from '../components/ExercisePicker.vue'
 import Icon from '../components/Icon.vue'
+import LoadSetup from '../components/LoadSetup.vue'
 import RestBar from '../components/RestBar.vue'
-import SetEditor from '../components/SetEditor.vue'
+import type { Field } from '../components/SetFields.vue'
+import SetPad from '../components/SetPad.vue'
 import Sheet from '../components/Sheet.vue'
 import Stepper from '../components/Stepper.vue'
 import SwapSheet from '../components/SwapSheet.vue'
 import ExerciseListSheet from '../components/workout/ExerciseListSheet.vue'
+import ExerciseStrip from '../components/workout/ExerciseStrip.vue'
 import FinishSheet from '../components/workout/FinishSheet.vue'
 import NoteSheet from '../components/workout/NoteSheet.vue'
 import RoutineSheet from '../components/workout/RoutineSheet.vue'
@@ -57,15 +61,36 @@ const uni = computed(() => {
 })
 const nDone = computed(() => w.value?.items.filter(itemDone).length ?? 0)
 
-const key = (gs: SetGroup[]) => JSON.stringify(gs.filter(isWork).map((g) => g.entries.map((e) => [e.weight, e.reps, e.stack?.plates])))
-// Offered until you log a set or change the numbers yourself.
-const suggestion = computed(() => {
-  const i = item.value
-  if (!i || !ex.value || !last.value || i.groups.some(hasDone)) return null
-  const fresh = buildGroups(i.target, uni.value, last.value.item, unit.value, rig.value)
-  const s = suggest(last.value.item, i.target, ex.value, loads.value, unit.value, spec.value, fresh)
-  return s && key(fresh) === key(i.groups) ? s : null
+const aim = computed(() => {
+  const t = item.value?.target
+  return t ? `${t.sets} × ${repRange(t)}${t.weight ? ` at ${load(t, unit.value, ex.value)} ${unit.value}` : ''}.` : ''
 })
+/** What this set did last time, and what to go for now. */
+const was = computed(() => (cur.value ? previous(cur.value.item, cur.value.group, cur.value.entry.side, last.value?.item ?? null) : null))
+const goal = computed(() => {
+  const c = cur.value
+  if (!c || !ex.value || c.entry.doneAt !== null) return null
+  const g = goalFor(c.item, c.group, c.entry.side, last.value?.item ?? null, ex.value, loads.value, unit.value, rig.value)
+  if (!g) return null
+  const above = convert(c.entry.weight, c.entry.unit, unit.value) - convert(g.load.weight, g.load.unit, unit.value)
+  // At a weight you picked yourself, last time's reps say nothing.
+  if (!g.heavier && Math.abs(above) > 0.2) return null
+  const met = above > -0.2 && c.entry.reps >= g.reps
+  const pin = g.load.stack ? `plate ${g.load.stack.plates}, ` : ''
+  const text = g.heavier ? `Go up to ${pin}${load(g.load, unit.value, ex.value)} × ${g.reps}` : `Go for ${g.reps}`
+  return { ...g, met, text: !g.heavier && g.reps === was.value?.reps ? `Get ${g.reps} again` : text }
+})
+
+const needsWeight = computed(() => cur.value?.entry.weight === 0 && ex.value?.equipment !== 'bodyweight' && ex.value?.equipment !== 'band')
+/** Which number the pad changes, and what has been typed so far. */
+const field = ref<Field>('reps')
+const draft = ref<string | null>(null)
+// Reps change most often. The weight comes first when there is none from last time.
+watch(cursor, () => {
+  const fresh = !last.value && !item.value?.groups.some(hasDone) && ex.value?.equipment !== 'bodyweight'
+  field.value = needsWeight.value || fresh ? 'weight' : 'reps'
+  draft.value = null
+}, { flush: 'sync', immediate: true })
 
 function select(i: WorkoutItem, g: SetGroup, side: Side) { cursor.value = { itemId: i.id, groupId: g.id, side } }
 function jump(i: WorkoutItem) {
@@ -92,8 +117,6 @@ const past = computed(() => entriesOf(item.value?.exerciseId ?? '', state.workou
 const marks = computed(() =>
   (w.value && item.value ? recordMarks(item.value.exerciseId, w.value, past.value, lifter) : new Map<SetEntry, string>()))
 
-const editor = ref<InstanceType<typeof SetEditor>>()
-const needsWeight = computed(() => cur.value?.entry.weight === 0 && ex.value?.equipment !== 'bodyweight' && ex.value?.equipment !== 'band')
 let loggedAt = 0
 /** The last tap on Log. Undo stays on offer until the next one. */
 const lastLog = ref<{ groupId: string; at: number; old: SetEntry[]; from: Cursor | null; text: string; record?: string } | null>(null)
@@ -116,11 +139,9 @@ function log(both = false) {
   if (Date.now() - loggedAt < 500) return
   const c = cur.value
   if (!c || !w.value || c.entry.doneAt !== null) return
-  // Some phones keep the keyboard open on a tap, and a number only counts once its field is left.
-  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
   if (needsWeight.value) {
-    toast('Enter a weight first.')
-    return editor.value?.focusWeight()
+    field.value = 'weight'
+    return toast('Enter a weight first.')
   }
   loggedAt = Date.now()
   const { item: i, group, entry } = c
@@ -146,11 +167,19 @@ function log(both = false) {
   const text = `${record ? `${record}: ${what}.` : `Logged ${what}.`}${upNext}`
   lastLog.value = { groupId: group.id, at: loggedAt, old, from, text, record: record && `PR. ${record}: ${what}` }
 }
-function unlog() { if (cur.value) { cur.value.entry.doneAt = null; stopRest() } }
+/** The tick beside a set: logs it, or takes it back. */
+function tick(g: SetGroup, e: SetEntry) {
+  if (!item.value) return
+  select(item.value, g, e.side)
+  if (e.doneAt === null) return log()
+  e.doneAt = null
+  stopRest()
+}
 
 function extra(kind: 'work' | 'warmup') {
   if (!item.value) return
-  addSet(item.value, uni.value, unit.value, loads.value, kind, rig.value)
+  if (kind === 'work') addSet(item.value, uni.value, unit.value, rig.value)
+  else addWarmups(item.value, uni.value, unit.value, loads.value, rig.value)
   jump(item.value)
 }
 const kindGroup = computed(() => item.value?.groups.find((g) => g.id === kindOf.value))
@@ -258,7 +287,11 @@ async function discard() {
   discardActive()
 }
 
-const apply = (l: Load) => { if (cur.value) setLoad(cur.value.item, cur.value.group, cur.value.entry, l) }
+let following: SetEntry[] = []
+function apply(l: Load) {
+  const c = cur.value
+  if (c) following = setLoad(c.item, c.group, c.entry, l, (draft.value?.length ?? 0) > 1 ? following : undefined)
+}
 // How the weight is entered is remembered for the exercise. The numbers come from the last session.
 const keepSetup = (stack: StackSetup | null) => { if (ex.value) void save('exercises', { ...ex.value, stack }) }
 function setMode(setup: StackSetup | null) {
@@ -283,6 +316,12 @@ function setMode(setup: StackSetup | null) {
         <WorkoutClock :since="w.startedAt" />
         <button class="link" @click="panel = 'finish'">Finish</button>
       </div>
+      <ExerciseStrip
+        v-if="w.items.length > 1"
+        :items="w.items"
+        :current="item"
+        @jump="jump"
+      />
       <h1 v-if="item">
         <button @click="panel = 'history'">
           {{ exerciseName(item.exerciseId) }}<Icon name="chart" /><span class="sr">history and records</span>
@@ -291,32 +330,46 @@ function setMode(setup: StackSetup | null) {
     </header>
     <main class="page session">
       <template v-if="item">
-        <p class="muted">
-          {{ item.target.sets }} × {{ repRange(item.target) }}
-          <template v-if="item.target.weight">at {{ load(item.target, unit, ex) }} {{ unit }}</template>
-          <template v-if="!last">· First time, so set the weight once and it fills in next session.</template>
-        </p>
+        <div class="goal">
+          <p>
+            <span class="muted">{{ aim }}</span>{{ ' ' }}
+            <template v-if="was">
+              You got {{ was.reps }}<template v-if="was.weight"> at {{ load(was, unit, ex) }}</template> last time.
+            </template>
+            <template v-else-if="!last">First time. Set the weight once and it fills in next session.</template>
+            <b v-if="goal?.met">{{ goal.text }}.</b>
+          </p>
+          <button v-if="goal && !goal.met && cur" class="link" @click="useGoal(cur.item, cur.group, cur.entry, goal); draft = null">
+            {{ goal.text }}
+          </button>
+        </div>
         <button v-if="ex?.note" class="note" @click="panel = 'note'">{{ ex.note }}</button>
         <p v-if="!gymHas(ex)" class="flag">
           <span>{{ gym?.name }} has no {{ ex?.equipment }}.</span>
           <button class="link" @click="panel = 'swap'">Swap it</button>
         </p>
-        <p v-if="suggestion" class="flag">
-          <span>{{ suggestion.text }}</span>
-          <button class="link" @click="applySuggestion(item, suggestion, loads, spec)">Use</button>
-        </p>
         <SetList
           :item="item"
           :exercise="ex"
           :current="cur?.entry ?? null"
+          :field="field"
+          :draft="draft"
           :marks="marks"
-          @select="(g, e) => select(item!, g, e.side)"
+          @select="(g, e, f) => { select(item!, g, e.side); field = f }"
+          @tick="tick"
           @change="kindOf = $event.id; panel = 'kind'"
         />
-        <div class="pair">
+        <LoadSetup
+          :entry="cur?.entry ?? null"
+          :exercise="ex"
+          :spec="spec"
+          @load="apply"
+          @mode="setMode"
+          @setup="keepSetup"
+        >
           <button class="btn line" @click="extra('warmup')"><Icon name="plus" />Warm-up</button>
           <button class="btn line" @click="extra('work')"><Icon name="plus" />Set</button>
-        </div>
+        </LoadSetup>
       </template>
       <template v-else>
         <h1>No exercises yet</h1>
@@ -334,29 +387,22 @@ function setMode(setup: StackSetup | null) {
         <span class="grow clip">{{ lastLog?.text }}</span>
         <button class="link" aria-label="Undo the last set" @click="undoLog">Undo</button>
       </div>
-      <template v-if="cur">
-        <SetEditor
-          ref="editor"
-          :entry="cur.entry"
-          :exercise="ex"
-          :spec="spec"
-          :loads="loads"
-          @load="apply"
-          @mode="setMode"
-          @setup="keepSetup"
-          @reps="cur.entry.reps = $event"
-        />
-        <div class="go">
-          <template v-if="cur.entry.doneAt === null">
-            <button v-if="cur.group.entries.length > 1 && !hasDone(cur.group)" class="btn" @click="log(true)">Both same</button>
-            <button class="btn main" @click="log()">Log {{ cur.entry.side === 'both' ? setName : cur.entry.side }}</button>
-          </template>
-          <template v-else>
-            <button class="btn" @click="unlog">Un-log</button>
-            <button class="btn main" @click="resume()">Done editing</button>
-          </template>
-        </div>
-      </template>
+      <SetPad
+        v-if="cur"
+        v-model:field="field"
+        v-model:draft="draft"
+        :entry="cur.entry"
+        :spec="spec"
+        :loads="loads"
+        @load="apply"
+        @reps="cur.entry.reps = $event"
+      >
+        <template v-if="cur.entry.doneAt === null">
+          <button v-if="cur.group.entries.length > 1 && !hasDone(cur.group)" class="btn" @click="log(true)">Both same</button>
+          <button class="btn main" @click="log()">Log {{ cur.entry.side === 'both' ? setName : cur.entry.side }}</button>
+        </template>
+        <button v-else class="btn main" @click="resume()">Done editing</button>
+      </SetPad>
       <div v-else class="go">
         <button v-if="allDone" class="btn main" @click="panel = 'finish'">Finish workout</button>
         <button v-else-if="item" class="btn main" @click="resume()">Go to next set</button>
@@ -451,16 +497,20 @@ function setMode(setup: StackSetup | null) {
   </template>
 </template>
 <style scoped>
-.bar { flex: none; padding: var(--safe-t) var(--s4) var(--s2); border-bottom: 1px solid var(--line); }
+.bar { flex: none; padding: var(--safe-t) var(--s4) 0; border-bottom: 1px solid var(--line); }
 .bar-row { display: flex; align-items: center; gap: var(--s2); margin: 0 calc(-1 * var(--s2)) 0 calc(-1 * var(--s3)); font-weight: 600; }
 .bar h1 button {
   display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--tap);
   text-align: left; font: inherit;
 }
 .bar h1 .icon { color: var(--muted); }
-.session { padding-top: var(--s3); }
+.session { padding-top: var(--s1); gap: var(--s2); }
 .note { text-align: left; min-height: var(--tap); color: var(--muted); }
-.flag { display: flex; align-items: center; border-left: 4px solid var(--act); padding-left: var(--s3); font-weight: 500; }
+.goal { display: flex; align-items: center; gap: var(--s1); min-height: var(--tap); margin-right: calc(-1 * var(--s2)); }
+.goal p { flex: 1; }
+.goal b { font-weight: 600; }
+.goal .link { flex: none; max-width: 45%; text-align: right; }
+.flag { display: flex; align-items: center; border-left: 4px solid var(--alert); padding-left: var(--s3); font-weight: 500; }
 .flag span { flex: 1; padding: var(--s2) 0; }
 .dock {
   flex: none; background: var(--bg); border-top: 1px solid var(--muted); padding: var(--s2) var(--s4) var(--safe-b);
@@ -473,13 +523,14 @@ function setMode(setup: StackSetup | null) {
 .go { display: flex; gap: var(--s2); }
 .acts { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0 calc(-1 * var(--s2)); }
 .acts button {
-  min-height: 52px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: var(--t1); font-weight: 500;
+  min-height: var(--tap); display: grid; justify-items: center; align-content: center; gap: 2px; font-size: var(--t1); font-weight: 500;
   color: var(--muted);
 }
 .acts button[aria-pressed='true'] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -3px 0 var(--act); }
 @media (max-height: 640px) {
   .bar { padding-bottom: 0; }
+  /* The list button in the dock does the same job. */
+  .bar .strip { display: none; }
   .dock { gap: var(--s1); padding-top: var(--s1); }
-  .go .btn { min-height: var(--tap); }
 }
 </style>
