@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { exercise, exerciseName, loadsFor, remove, save, state, unit } from '../store'
+import { exercise, exerciseName, loadsFor, remove, save, state, toast, unit } from '../store'
 import { duration, load, longDate, plural } from '../lib/format'
 import { fmt } from '../lib/units'
 import { stackLoad, toPlain, toStack, usesStack } from '../lib/stack'
 import { summary } from '../lib/stats'
-import type { Load, SetEntry, SetGroup, StackUse, WorkoutItem } from '../types'
+import type { Load, SetEntry, SetGroup, StackUse, Workout, WorkoutItem } from '../types'
 import Icon from '../components/Icon.vue'
 import PinControls from '../components/PinControls.vue'
 import Segments from '../components/Segments.vue'
@@ -49,12 +49,14 @@ async function erase(id: string) {
 }
 function dropEntry() {
   const { item, group, entry } = editing.value!
+  const before: Workout = JSON.parse(JSON.stringify(w.value))
   editing.value = null
   group.entries = group.entries.filter((e) => e !== entry)
   item.groups = item.groups.filter((g) => g.entries.length)
   w.value!.items = w.value!.items.filter((i) => i.groups.length)
   if (w.value!.items.length) void save('workouts', w.value!)
-  else void erase(w.value!.id)
+  else void erase(before.id)
+  toast(w.value!.items.length ? 'Set removed.' : 'That was the only set, so the workout was deleted.', 'Undo', () => void save('workouts', before))
 }
 const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
 </script>

@@ -90,14 +90,19 @@ export async function save<K extends ListTable>(table: K, row: Tables[K]) {
   if (now) now.updatedAt = Math.max(now.updatedAt, saved[0].updatedAt)
 }
 
-export async function remove(table: ListTable, id: string) {
+export async function remove(table: ListTable, id: string): Promise<boolean> {
   const list = lists[table]() as { id: string; deleted: boolean }[]
   const at = list.findIndex((r) => r.id === id)
   if (at >= 0) {
     if (table === 'exercises') list[at].deleted = true
     else list.splice(at, 1)
   }
-  await guard(storage.remove(table, id))
+  return (await guard(storage.remove(table, id).then(() => true))) !== null
+}
+/** Deletes straight away and offers to put it back, instead of asking first. */
+export async function removeWithUndo<K extends ListTable>(table: K, row: Tables[K], text: string) {
+  const copy: Tables[K] = JSON.parse(JSON.stringify(row))
+  if (await remove(table, row.id)) toast(text, 'Undo', () => void save(table, copy))
 }
 
 export function saveBodyWeight(day: string, weight: number) {
