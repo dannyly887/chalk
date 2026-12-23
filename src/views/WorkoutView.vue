@@ -107,7 +107,7 @@ function log(both = false) {
   }
   // Only an earlier session can be beaten. In the first one, everything would be a record.
   const known = new Set(entriesOf(i.exerciseId, state.workouts).map((l) => l.entry.side))
-  const record = !isWork(group) ? null : targets.map((e) => (known.has(e.side) ? newRecord(e, before) : null)).find(Boolean)
+  const record = !isWork(group) ? null : targets.map((e) => (known.has(e.side) ? newRecord(e, before, ex.value, lifter) : null)).find(Boolean)
 
   // Rest starts when the set is complete: after both sides, and not when a drop set follows.
   const complete = isDone(group)

@@ -1,13 +1,27 @@
 import { convert } from './units'
 import { dumbbellsFor } from './seed'
 import { isWork } from './session'
-import type { Exercise, Muscle, SetEntry, SetGroup, Side, Unit, Workout } from '../types'
+import type { Exercise, Load, Muscle, SetEntry, SetGroup, Side, Unit, Workout } from '../types'
 
 export const SIDES: Side[] = ['both', 'left', 'right']
 
 /** Who is lifting: what the sums need to know beyond the numbers in a set. */
 export interface Lifter {
   exercise(id: string): Exercise | undefined
+  /** Body weight around that time. null if it was never logged. */
+  body(t: number): Pick<Load, 'weight' | 'unit'> | null
+}
+
+/** Pull-ups and dips lift the whole body. Push-ups and ab work only lift part of it, so they are left alone. */
+export const liftsBody = (ex: Exercise | undefined): boolean =>
+  ex?.equipment === 'bodyweight' && ex.muscle !== 'chest' && ex.muscle !== 'core'
+
+/** The entered weight, plus your body where that is lifted too. null if body weight is needed but was never logged. */
+function lifted(e: SetEntry, unit: Unit, ex: Exercise | undefined, lifter: Lifter): number | null {
+  const weight = convert(e.weight, e.unit, unit)
+  if (!liftsBody(ex)) return weight
+  const body = lifter.body(e.doneAt ?? Date.now())
+  return body && weight + convert(body.weight, body.unit, unit)
 }
 
 const LEGS: Muscle[] = ['quads', 'hamstrings', 'glutes', 'adductors', 'calves']
@@ -17,8 +31,11 @@ export function dumbbells(ex: Exercise | undefined, side: Side): 1 | 2 {
   return side !== 'both' && !LEGS.includes(ex.muscle) ? 1 : dumbbellsFor(ex)
 }
 
-const volumeOf = (e: SetEntry, unit: Unit, ex: Exercise | undefined): number =>
-  convert(e.weight, e.unit, unit) * dumbbells(ex, e.side) * e.reps
+const volumeOf = (e: SetEntry, unit: Unit, ex: Exercise | undefined, lifter: Lifter): number =>
+  (lifted(e, unit, ex, lifter) ?? convert(e.weight, e.unit, unit)) * dumbbells(ex, e.side) * e.reps
+
+const maxOf = (e: SetEntry, unit: Unit, ex: Exercise | undefined, lifter: Lifter): number =>
+  oneRepMax(lifted(e, unit, ex, lifter) ?? 0, e.reps)
 
 /** Epley estimate. Past 12 reps it stops meaning much, so those sets are skipped. */
 export function oneRepMax(weight: number, reps: number): number {
@@ -44,6 +61,7 @@ export interface PersonalRecord { label: string; value: number; set: SetEntry | 
 export interface SideRecords { side: Side; records: PersonalRecord[] }
 
 export function recordsFor(exerciseId: string, workouts: Workout[], unit: Unit, lifter: Lifter): SideRecords[] {
+  const ex = lifter.exercise(exerciseId)
   const all = entriesOf(exerciseId, workouts)
   const volume = seriesFor(exerciseId, workouts, 'volume', unit, lifter)
   return SIDES.flatMap((side) => {
@@ -69,7 +87,7 @@ export function recordsFor(exerciseId: string, workouts: Workout[], unit: Unit, 
     const day = volume.find((s) => s.side === side)?.points.reduce((a, b) => (b.v > a.v ? b : a))
     const records = [
       best('Heaviest', w, (e) => e.reps),
-      best('Est. 1-rep max', (e) => oneRepMax(w(e), e.reps), w),
+      best('Est. 1-rep max', (e) => maxOf(e, unit, ex, lifter), w),
       best('Most reps', (e) => e.reps, w),
       day ? { label: 'Session volume', value: day.v, set: null, at: day.t } : null,
     ].filter((r): r is PersonalRecord => r !== null)
@@ -78,13 +96,14 @@ export function recordsFor(exerciseId: string, workouts: Workout[], unit: Unit, 
 }
 
 /** What a just-logged set beat, compared with the same side only. null on the first ever session. */
-export function newRecord(entry: SetEntry, before: SetEntry[]): string | null {
+export function newRecord(entry: SetEntry, before: SetEntry[], ex: Exercise | undefined, lifter: Lifter): string | null {
   const past = before.filter((e) => e.side === entry.side)
   if (!past.length) return null
   const kg = (e: SetEntry) => convert(e.weight, e.unit, 'kg')
   if (entry.weight > 0 && kg(entry) > Math.max(...past.map(kg)) + 1e-6) return 'Heaviest yet'
-  const orm = oneRepMax(kg(entry), entry.reps)
-  if (orm > 0 && orm > Math.max(...past.map((e) => oneRepMax(kg(e), e.reps))) + 1e-6) return 'Best est. 1-rep max'
+  const max = (e: SetEntry) => maxOf(e, 'kg', ex, lifter)
+  const orm = max(entry)
+  if (orm > 0 && orm > Math.max(...past.map(max)) + 1e-6) return 'Best est. 1-rep max'
   if (entry.reps > Math.max(...past.map((e) => e.reps)) && past.every((e) => e.weight === 0) && entry.weight === 0) return 'Most reps yet'
   return null
 }
@@ -102,8 +121,8 @@ export function seriesFor(exerciseId: string, workouts: Workout[], metric: Metri
       if (entry.side !== side) continue
       const w = convert(entry.weight, entry.unit, unit)
       const prev = byDay.get(workout) ?? 0
-      if (metric === 'volume') byDay.set(workout, prev + volumeOf(entry, unit, ex))
-      else byDay.set(workout, Math.max(prev, metric === 'orm' ? oneRepMax(w, entry.reps) : metric === 'weight' ? w : entry.reps))
+      if (metric === 'volume') byDay.set(workout, prev + volumeOf(entry, unit, ex, lifter))
+      else byDay.set(workout, Math.max(prev, metric === 'orm' ? maxOf(entry, unit, ex, lifter) : metric === 'weight' ? w : entry.reps))
     }
     const points = [...byDay].map(([w, v]) => ({ t: w.startedAt, v })).filter((p) => p.v > 0).sort((a, b) => a.t - b.t)
     return points.length ? [{ side, points }] : []
@@ -147,7 +166,7 @@ export function summary(w: Workout, unit: Unit, lifter: Lifter): { sets: number;
       const done = g.entries.filter((e) => e.doneAt !== null)
       if (g.kind === 'warmup' || !done.length) continue
       if (isWork(g)) sets++
-      volume += done.reduce((s, e) => s + volumeOf(e, unit, lifter.exercise(i.exerciseId)), 0)
+      volume += done.reduce((s, e) => s + volumeOf(e, unit, lifter.exercise(i.exerciseId), lifter), 0)
     }
   return { sets, volume }
 }

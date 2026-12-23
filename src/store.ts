@@ -37,7 +37,10 @@ export const gym = computed(() => state.gyms.find((g) => g.id === state.settings
 export const gymHas = (e: Exercise | undefined, g: Gym | null | undefined = gym.value): boolean =>
   !e || !g || e.equipment === 'bodyweight' || g.equipment.includes(e.equipment)
 
-export const lifter: Lifter = { exercise }
+export const lifter: Lifter = {
+  exercise,
+  body: (t) => state.bodyweights.filter((b) => b.day <= dayKey(t)).at(-1) ?? state.bodyweights[0] ?? null,
+}
 
 /** How weight goes up and down for an exercise at the current gym. */
 export const loadsFor = (e: Exercise | undefined, g: Gym | null | undefined = gym.value) =>

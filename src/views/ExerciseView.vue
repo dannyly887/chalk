@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router'
 import { exercise, lifter, remove, state, unit } from '../store'
 import { cap, groupText, load, plural, shortDate } from '../lib/format'
 import { fmt } from '../lib/units'
-import { recordsFor, seriesFor, type Metric } from '../lib/stats'
+import { liftsBody, recordsFor, seriesFor, type Metric } from '../lib/stats'
 import type { Side } from '../types'
 import ExerciseForm from '../components/ExerciseForm.vue'
 import Icon from '../components/Icon.vue'
@@ -66,6 +66,10 @@ async function erase() { await remove('exercises', props.id); void router.push('
         <Segments v-model="range" label="Range" :options="RANGES" />
       </section>
       <h2>Personal records</h2>
+      <p v-if="liftsBody(ex)" class="muted small">
+        <template v-if="state.bodyweights.length">Estimated max and volume include your body weight.</template>
+        <template v-else><RouterLink class="link" to="/body">Log your body weight</RouterLink> to see an estimated max.</template>
+      </p>
       <section v-for="s in records" :key="s.side" class="card">
         <h3 v-if="records.length > 1 || s.side !== 'both'" class="side"><i :style="{ background: `var(--${s.side})` }" />{{ NAME[s.side] }}</h3>
         <dl>
@@ -94,6 +98,8 @@ async function erase() { await remove('exercises', props.id); void router.push('
   </Sheet>
 </template>
 <style scoped>
+
+.link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .side { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; } .side i { width: 12px; height: 12px; border-radius: 50%; }
 dl > div { display: flex; align-items: center; min-height: 50px; gap: 12px; } dl > div + div { border-top: 1px solid var(--line); }
 dt { flex: 1; } dt span { display: block; }

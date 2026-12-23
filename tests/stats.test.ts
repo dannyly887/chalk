@@ -3,7 +3,7 @@ import { dumbbells, newRecord, oneRepMax, recordsFor, seriesFor, shiftWeek, summ
 import { seedExercises } from '../src/lib/seed'
 import { DAY, entry, ex, group, item, workout } from './helpers'
 
-const me: Lifter = { exercise: () => ex() }
+const me: Lifter = { exercise: () => ex(), body: () => null }
 
 describe('records', () => {
   const ws = [
@@ -38,12 +38,12 @@ describe('records', () => {
     expect(oneRepMax(100, 20)).toBe(0)
   })
   it('announces a record only when there is something to beat on that side', () => {
-    expect(newRecord(entry(100, 5), [])).toBeNull()
-    expect(newRecord(entry(100, 5), [entry(90, 5)])).toBe('Heaviest yet')
-    expect(newRecord(entry(100, 6), [entry(100, 5)])).toBe('Best est. 1-rep max')
-    expect(newRecord(entry(100, 5), [entry(100, 5)])).toBeNull()
-    expect(newRecord(entry(30, 5, 'left'), [entry(40, 5, 'right')])).toBeNull()
-    expect(newRecord(entry(0, 12), [entry(0, 10)])).toBe('Most reps yet')
+    expect(newRecord(entry(100, 5), [], ex(), me)).toBeNull()
+    expect(newRecord(entry(100, 5), [entry(90, 5)], ex(), me)).toBe('Heaviest yet')
+    expect(newRecord(entry(100, 6), [entry(100, 5)], ex(), me)).toBe('Best est. 1-rep max')
+    expect(newRecord(entry(100, 5), [entry(100, 5)], ex(), me)).toBeNull()
+    expect(newRecord(entry(30, 5, 'left'), [entry(40, 5, 'right')], ex(), me)).toBeNull()
+    expect(newRecord(entry(0, 12), [entry(0, 10)], ex(), me)).toBe('Most reps yet')
   })
 })
 
@@ -71,7 +71,7 @@ describe('charts and totals', () => {
 describe('dumbbells', () => {
   const curl = ex({ equipment: 'dumbbell', muscle: 'biceps' })
   const volume = (e: ReturnType<typeof ex>, sets: ReturnType<typeof entry>[]) =>
-    summary(workout([item([group(sets)])]), 'lb', { exercise: () => e }).volume
+    summary(workout([item([group(sets)])]), 'lb', { ...me, exercise: () => e }).volume
   it('gives the same volume whether both arms are logged together or apart', () => {
     expect(volume(curl, [entry(20, 10)])).toBe(400)
     expect(volume(curl, [entry(20, 10, 'left'), entry(20, 10, 'right')])).toBe(400)
@@ -84,5 +84,21 @@ describe('dumbbells', () => {
   it('counts both dumbbells on each leg of a split squat', () => {
     expect(dumbbells(ex({ equipment: 'dumbbell', muscle: 'quads' }), 'left')).toBe(2)
     expect(dumbbells(ex({ equipment: 'cable', muscle: 'quads' }), 'left')).toBe(1)
+  })
+})
+
+describe('body weight', () => {
+  const pullUp = ex({ equipment: 'bodyweight', muscle: 'back' })
+  const ws = [workout([item([group([entry(25, 6)])])])]
+  const get = (e: ReturnType<typeof ex>, body: Lifter['body']) =>
+    Object.fromEntries(recordsFor('bench', ws, 'lb', { exercise: () => e, body })[0].records.map((r) => [r.label, Math.round(r.value)]))
+  it('is part of a pull-up estimate and volume, but not of the weight you added', () => {
+    expect(get(pullUp, () => ({ weight: 175, unit: 'lb' }))).toEqual({ Heaviest: 25, 'Est. 1-rep max': 240, 'Most reps': 6, 'Session volume': 1200 })
+  })
+  it('gives no estimate when body weight was never logged', () => {
+    expect(get(pullUp, () => null)).toEqual({ Heaviest: 25, 'Most reps': 6, 'Session volume': 150 })
+  })
+  it('is left out of ab work and push-ups', () => {
+    expect(get({ ...pullUp, muscle: 'core' }, () => ({ weight: 175, unit: 'lb' }))['Session volume']).toBe(150)
   })
 })
