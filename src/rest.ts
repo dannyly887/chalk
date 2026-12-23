@@ -84,5 +84,13 @@ export function initTimers() {
   }, { immediate: true })
   watch(() => state.settings.sound, (on) => (on ? scheduleBeeps() : cancelBeeps()))
   watch([() => !!state.active, () => state.settings.keepAwake], syncLock, { immediate: true })
-  document.addEventListener('visibilitychange', () => { tick(); void syncLock() })
+  // The audio clock can stop while the phone is locked, so the beeps are set again on return.
+  document.addEventListener('visibilitychange', () => {
+    tick()
+    void syncLock()
+    if (document.visibilityState === 'visible') scheduleBeeps()
+  })
+  // After a reload, browsers allow sound only once the screen has been touched.
+  scheduleBeeps()
+  document.addEventListener('pointerdown', () => { if (audio?.state !== 'running') scheduleBeeps() })
 }
