@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { exercise, exerciseName, gym, gymHas, nextRoutine, notBackedUp, save, spec, state, unit } from '../store'
 import { exportBackup } from '../backupFile'
+import { vBottomBar } from '../bottomBar'
 import { ago, plural } from '../lib/format'
 import { uuid } from '../lib/ids'
 import { starterRoutines } from '../lib/seed'
@@ -61,7 +62,7 @@ async function restore() { for (const r of starterRoutines()) await save('routin
     <p v-if="notBackedUp >= 5" class="remind"><span>{{ notBackedUp }} workouts not backed up yet. They are only on this phone.</span><button @click="exportBackup">Back up</button></p>
     <button class="btn line" @click="create"><Icon name="plus" />New routine</button>
   </main>
-  <div class="cta">
+  <div v-bottom-bar class="cta">
     <template v-if="!state.active">
       <button class="btn" @click="start(null)">Empty</button>
       <button class="btn main" :disabled="!selected?.items.length" @click="start(selected)">Start {{ selected?.name ?? 'workout' }}</button>

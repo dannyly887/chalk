@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { exercise, exerciseName, gymHas, loadsFor, remove, save, state, toast, unit } from '../store'
+import { vBottomBar } from '../bottomBar'
 import { clock, repRange } from '../lib/format'
 import { uuid } from '../lib/ids'
 import { convertLoad, showWeight } from '../lib/units'
@@ -117,7 +118,7 @@ async function erase() {
     <button class="btn line danger" @click="removing = true"><Icon name="trash" />Delete routine</button>
   </main>
   <main v-else class="page"><h1>Routine not found</h1><RouterLink class="btn" to="/">Back to routines</RouterLink></main>
-  <div v-if="routine" class="cta"><button class="btn main" @click="adding = true"><Icon name="plus" />Add exercises</button></div>
+  <div v-if="routine" v-bottom-bar class="cta"><button class="btn main" @click="adding = true"><Icon name="plus" />Add exercises</button></div>
 
   <Sheet v-if="item && !swapping" :title="exerciseName(item.exerciseId)" @close="open = null">
     <div class="pair">

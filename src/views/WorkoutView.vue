@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { exercise, exerciseName, finishActive, gym, gymHas, loadsFor, save, setUnit, spec, state, toast, unit } from '../store'
+import { vBottomBar } from '../bottomBar'
 import { now, startRest, stopRest } from '../rest'
 import { ago, clock, groupText, load, plural, repRange } from '../lib/format'
 import { fmt } from '../lib/units'
@@ -248,15 +249,6 @@ async function discard() {
   state.active = null
 }
 
-// Toasts sit just above the dock, whatever its height.
-const dock = ref<HTMLElement>()
-let watcher: ResizeObserver | null = null
-onMounted(() => {
-  watcher = new ResizeObserver(() => document.documentElement.style.setProperty('--dock-h', `${dock.value?.offsetHeight ?? 0}px`))
-  if (dock.value) watcher.observe(dock.value)
-})
-onBeforeUnmount(() => { watcher?.disconnect(); document.documentElement.style.removeProperty('--dock-h') })
-
 const apply = (l: Load) => { if (cur.value) setLoad(cur.value.item, cur.value.group, cur.value.entry, l) }
 const weight = computed({
   get: () => (cur.value ? toPlain(cur.value.entry, unit.value).weight : 0),
@@ -349,7 +341,7 @@ watch(() => cursor.value?.groupId, () => void nextTick(() => list.value?.querySe
       </section>
     </main>
 
-    <section ref="dock" class="dock" aria-label="Log a set">
+    <section v-bottom-bar class="dock" aria-label="Log a set">
       <RestBar v-if="state.rest" />
       <template v-if="cur">
         <PinControls

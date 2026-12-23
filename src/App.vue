@@ -33,6 +33,7 @@ function act() {
       </div>
       <div v-else-if="needRefresh && !full" class="toast">
         <span>A new version is ready.</span>
+        <button @click="needRefresh = false">Later</button>
         <button @click="updateServiceWorker()">Update</button>
       </div>
     </div>
