@@ -1,4 +1,4 @@
-import type { BodyWeight, Exercise, Gym, Rest, Routine, Settings, Workout } from '../types'
+import type { BodyWeight, Exercise, Food, FoodEntry, Gym, Rest, Routine, Settings, Workout } from '../types'
 
 /** Records that belong to the person. These are what a backup holds and a sync would send. */
 export interface Tables {
@@ -7,12 +7,18 @@ export interface Tables {
   workouts: Workout
   gyms: Gym
   bodyweights: BodyWeight
+  foods: Food
+  diary: FoodEntry
   settings: Settings
 }
 export type TableName = keyof Tables
-export const TABLES: TableName[] = ['exercises', 'routines', 'workouts', 'gyms', 'bodyweights', 'settings']
+export const TABLES: TableName[] = ['exercises', 'routines', 'workouts', 'gyms', 'bodyweights', 'foods', 'diary', 'settings']
+/** Added in database version 2. Backups made before that don't have them. */
+export const FOOD_TABLES: TableName[] = ['foods', 'diary']
 export type Data = { [K in TableName]: Tables[K][] }
-export const emptyData = (): Data => ({ exercises: [], routines: [], workouts: [], gyms: [], bodyweights: [], settings: [] })
+export const emptyData = (): Data => ({
+  exercises: [], routines: [], workouts: [], gyms: [], bodyweights: [], foods: [], diary: [], settings: [],
+})
 
 /** State that belongs to this phone only and never leaves it. */
 export interface Local {
@@ -21,6 +27,9 @@ export interface Local {
   rest: Rest
   lastExportAt: number
 }
+
+/** Chalk is open somewhere else, on an older version. */
+export class StorageBusy extends Error {}
 
 /**
  * Everything the app may do with stored data. Screens go through the store, and the store

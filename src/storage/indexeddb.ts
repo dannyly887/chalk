@@ -1,25 +1,31 @@
 import { openDB, type IDBPDatabase } from 'idb'
 import { seedExercises, seedGyms, starterRoutines } from '../lib/seed'
 import { defaultSettings, type Row } from '../types'
-import { emptyData, TABLES, type Local, type Storage } from './types'
+import { emptyData, FOOD_TABLES, StorageBusy, TABLES, type Local, type Storage } from './types'
 
 // This is the only file that knows about IndexedDB.
 const LOCAL = 'local'
 
 let opening: Promise<IDBPDatabase> | null = null
 function open() {
-  opening ??= openDB('chalk', 1, {
-    upgrade(db, from, _to, tx) {
-      // Later versions add their own step below. Creating a table twice would fail.
-      if (from >= 1) return
-      for (const t of TABLES) db.createObjectStore(t, { keyPath: 'id' })
-      db.createObjectStore(LOCAL)
-      for (const e of seedExercises()) void tx.objectStore('exercises').put(e)
-      for (const g of seedGyms()) void tx.objectStore('gyms').put(g)
-      for (const r of starterRoutines()) void tx.objectStore('routines').put(r)
-      void tx.objectStore('settings').put(defaultSettings())
-    },
-    terminated() { opening = null },
+  opening ??= new Promise<IDBPDatabase>((ok, no) => {
+    openDB('chalk', 2, {
+      // Each version adds its own step. Creating a table twice would fail.
+      upgrade(db, from, _to, tx) {
+        if (from < 1) {
+          for (const t of TABLES.filter((x) => !FOOD_TABLES.includes(x))) db.createObjectStore(t, { keyPath: 'id' })
+          db.createObjectStore(LOCAL)
+          for (const e of seedExercises()) void tx.objectStore('exercises').put(e)
+          for (const g of seedGyms()) void tx.objectStore('gyms').put(g)
+          for (const r of starterRoutines()) void tx.objectStore('routines').put(r)
+          void tx.objectStore('settings').put(defaultSettings())
+        }
+        if (from < 2) for (const t of FOOD_TABLES) db.createObjectStore(t, { keyPath: 'id' })
+      },
+      // Another tab still runs an older version, and the upgrade can't start until it closes.
+      blocked() { no(new StorageBusy()) },
+      terminated() { opening = null },
+    }).then(ok, no)
   }).catch((e) => { opening = null; throw e })
   return opening
 }

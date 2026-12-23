@@ -1,4 +1,4 @@
-import { TABLES, type Data } from '../storage/types'
+import { FOOD_TABLES, TABLES, type Data } from '../storage/types'
 import { EQUIPMENT, MUSCLES } from '../types'
 import { isUuid } from './ids'
 
@@ -53,6 +53,7 @@ const entries: Check = (v, at) => {
   sidesMatch(v, at)
 }
 const row = { id, updatedAt: num, deleted: bool }
+const serving = { name: str, serving: str, grams: orNull(positive), kcal: num, protein: num }
 const ROWS: Record<keyof Data, Check> = {
   exercises: shape({
     ...row, name: str, muscle: oneOf(MUSCLES), equipment: oneOf(EQUIPMENT), unilateral: bool, note: str,
@@ -75,9 +76,13 @@ const ROWS: Record<keyof Data, Check> = {
     stack: orNull(shape({ unit, perPlate: positive, plates: count, addon: num })),
   }),
   bodyweights: shape({ ...row, day, weight: num, unit }),
+  foods: shape({ ...row, ...serving }),
+  diary: shape({
+    ...row, ...serving, day, at: num, foodId: orNull(id), amount: positive, unit: oneOf(['serving', 'g', 'oz']),
+  }),
   settings: shape({
     ...row, unit, step: shape({ lb: positive, kg: positive }), restSec: whole, restBetweenSides: bool, sound: bool, vibrate: bool,
-    keepAwake: bool, trackRir: bool, gymId: orNull(id),
+    keepAwake: bool, trackRir: bool, gymId: orNull(id), kcalTarget: optional(num), proteinTarget: optional(num),
   }),
 }
 
@@ -87,6 +92,7 @@ export function parseBackup(text: string): Backup {
   try { raw = JSON.parse(text) } catch { throw new Error('This file is not valid JSON.') }
   if (raw?.app !== 'chalk' || typeof raw.data !== 'object' || !raw.data) throw new Error('This is not a Chalk backup.')
   if (raw.version !== 1) throw new Error('This backup comes from a newer version of Chalk. Update the app first.')
+  for (const t of FOOD_TABLES) raw.data[t] ??= []
   try {
     for (const t of TABLES) {
       listOf(ROWS[t])(raw.data[t], t)

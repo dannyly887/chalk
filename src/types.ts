@@ -138,6 +138,30 @@ export interface BodyWeight extends Row {
   unit: Unit
 }
 
+/** What one serving of a food holds. */
+export interface Serving {
+  name: string
+  /** What one serving is called, such as "1 scoop". */
+  serving: string
+  /** What one serving weighs. null means it can only be counted. */
+  grams: number | null
+  kcal: number
+  protein: number
+}
+export interface Food extends Row, Serving {}
+
+export type FoodUnit = 'serving' | 'g' | 'oz'
+/** Something eaten. It keeps its own copy of the food, so editing the food never changes a past day. */
+export interface FoodEntry extends Row, Serving {
+  /** Local calendar day, YYYY-MM-DD. */
+  day: string
+  at: number
+  /** null for a quick add. */
+  foodId: string | null
+  amount: number
+  unit: FoodUnit
+}
+
 /** A single record. */
 export interface Settings extends Row {
   unit: Unit
@@ -151,6 +175,9 @@ export interface Settings extends Row {
   /** No longer used. Kept so saved settings and older backups still fit. */
   trackRir: boolean
   gymId: string | null
+  /** Daily food targets. Missing or 0 means none. */
+  kcalTarget?: number
+  proteinTarget?: number
 }
 
 export interface Rest {

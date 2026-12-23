@@ -31,12 +31,18 @@ const contents = computed(() => {
     plural(live(data.routines), 'routine'),
     plural(live(data.exercises), 'exercise'),
     plural(live(data.bodyweights), 'body weight entry', 'body weight entries'),
+    plural(live(data.diary), 'food entry', 'food entries'),
   ].join(', ')
 })
-/** Workouts here that replacing would delete. */
+/** Workouts and food here that replacing would delete. */
 const lost = computed(() => {
-  const ids = new Set(incoming.value?.data.workouts.filter((w) => !w.deleted).map((w) => w.id))
-  return state.workouts.filter((w) => !ids.has(w.id)).length
+  const gone = (here: { id: string }[], there: { id: string; deleted: boolean }[] = []) => {
+    const ids = new Set(there.filter((r) => !r.deleted).map((r) => r.id))
+    return here.filter((r) => !ids.has(r.id)).length
+  }
+  const workouts = gone(state.workouts, incoming.value?.data.workouts)
+  const food = gone(state.diary, incoming.value?.data.diary)
+  return [workouts && plural(workouts, 'workout'), food && plural(food, 'food entry', 'food entries')].filter(Boolean).join(' and ')
 })
 async function choose(ev: Event) {
   const input = ev.target as HTMLInputElement
@@ -88,7 +94,7 @@ async function bringIn(mode: 'merge' | 'replace') {
       <p class="muted small">
         Makes this phone match the backup, settings included.
         <template v-if="sure && lost">
-          {{ plural(lost, 'workout') }} on this phone {{ lost === 1 ? 'isn’t' : 'aren’t' }} in the file and will disappear.
+          Not in the file, so deleted from this phone: {{ lost }}.
         </template>
       </p>
     </template>

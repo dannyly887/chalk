@@ -71,6 +71,12 @@ describe('storage', () => {
 describe('backup', () => {
   it('survives a round trip exactly, deleted records included', async () => {
     await storage.save('bodyweights', [{ id: namedUuid('bodyweight:2026-12-01'), day: '2026-12-01', weight: 80.5, unit: 'kg', updatedAt: 5, deleted: false }])
+    const meal = { name: 'Eggs', serving: '1 large', grams: 50, kcal: 71.5, protein: 6.3, updatedAt: 5, deleted: false }
+    const [f] = await storage.save('foods', [{ ...meal, id: uuid() }])
+    await storage.save('diary', [
+      { ...meal, id: uuid(), foodId: f.id, day: '2026-12-01', at: 1000, amount: 120, unit: 'g' },
+      { ...meal, id: uuid(), name: 'Quick add', serving: '', grams: null, foodId: null, day: '2026-12-01', at: 2000, amount: 1, unit: 'serving' },
+    ])
     const before = await all()
     expect(before.routines.some((r) => r.deleted)).toBe(true)
     const file = parseBackup(JSON.stringify(makeBackup(before)))

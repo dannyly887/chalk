@@ -1,9 +1,13 @@
 import { computed, reactive, watch } from 'vue'
-import { storage, type Data, type TableName, type Tables } from './storage'
-import { defaultSettings, type Exercise, type Gym, type Rest, type Routine, type Settings, type Workout, type BodyWeight } from './types'
+import { storage, StorageBusy, type Data, type TableName, type Tables } from './storage'
+import {
+  defaultSettings,
+  type BodyWeight, type Exercise, type Food, type FoodEntry, type Gym, type Rest, type Routine, type Serving, type Settings, type Workout,
+} from './types'
 import { makeBackup } from './lib/backup'
-import { dayKey } from './lib/format'
-import { namedUuid } from './lib/ids'
+import { dayKey, dayTime, plural } from './lib/format'
+import type { Amount } from './lib/food'
+import { namedUuid, uuid } from './lib/ids'
 import { reform, toPlain } from './lib/stack'
 import { loader } from './lib/units'
 import type { Lifter } from './lib/stats'
@@ -21,6 +25,9 @@ export const state = reactive({
   workouts: [] as Workout[],
   gyms: [] as Gym[],
   bodyweights: [] as BodyWeight[],
+  foods: [] as Food[],
+  /** Everything eaten, oldest first. */
+  diary: [] as FoodEntry[],
   settings: defaultSettings() as Settings,
   active: null as Workout | null,
   rest: null as Rest | null,
@@ -79,11 +86,14 @@ const lists: { [K in ListTable]: () => Tables[K][] } = {
   workouts: () => state.workouts,
   gyms: () => state.gyms,
   bodyweights: () => state.bodyweights,
+  foods: () => state.foods,
+  diary: () => state.diary,
 }
 function sort() {
   state.routines.sort((a, b) => a.position - b.position)
   state.workouts.sort((a, b) => b.startedAt - a.startedAt)
   state.bodyweights.sort((a, b) => (a.day < b.day ? -1 : 1))
+  state.diary.sort((a, b) => a.at - b.at)
 }
 
 export async function save<K extends ListTable>(table: K, row: Tables[K]) {
@@ -118,6 +128,29 @@ export function saveBodyWeight(day: string, weight: number) {
   return save('bodyweights', { id, day, weight, unit: unit.value, updatedAt: before?.updatedAt ?? 0, deleted: false })
 }
 
+type NewEntry = Pick<FoodEntry, keyof Serving | 'foodId' | 'amount' | 'unit'> & { at?: number }
+/** The same time of day, on another day. */
+function timeOn(day: string, at: number) {
+  const t = new Date(at)
+  return new Date(dayTime(day)).setHours(t.getHours(), t.getMinutes(), t.getSeconds(), t.getMilliseconds())
+}
+/** Adds foods to a day, with one Undo for all of them. Copied foods keep their time of day; others get the time it is now. */
+export async function logFoods(day: string, entries: NewEntry[]) {
+  const rows = entries.map(({ name, serving, grams, kcal, protein, foodId, amount, unit: by, at }): FoodEntry => ({
+    id: uuid(), day, at: timeOn(day, at ?? Date.now()), foodId,
+    name, serving, grams, kcal, protein, amount, unit: by, updatedAt: 0, deleted: false,
+  }))
+  for (const r of rows) await save('diary', r)
+  toast(`${rows.length === 1 ? rows[0].name : plural(rows.length, 'food')} logged.`, 'Undo', () => {
+    for (const r of rows) void remove('diary', r.id)
+  })
+}
+/** Logs one food. A built-in food becomes one of yours the first time. */
+export async function logFood(day: string, food: Food, by: Amount) {
+  if (!state.foods.some((f) => f.id === food.id)) await save('foods', { ...food })
+  await logFoods(day, [{ ...food, foodId: food.id, ...by }])
+}
+
 function fill(data: Data) {
   const live = <T extends { deleted: boolean }>(rows: T[]) => rows.filter((r) => !r.deleted)
   state.exercises = data.exercises
@@ -125,6 +158,8 @@ function fill(data: Data) {
   state.workouts = live(data.workouts)
   state.gyms = live(data.gyms)
   state.bodyweights = live(data.bodyweights)
+  state.foods = live(data.foods)
+  state.diary = live(data.diary)
   state.settings = { ...defaultSettings(), ...data.settings[0] }
   sort()
 }
@@ -171,7 +206,9 @@ export async function init() {
     await reload()
   } catch (e) {
     console.error(e)
-    state.error = 'Chalk can’t open its storage. Private browsing blocks it in some browsers, so try a normal window.'
+    state.error = e instanceof StorageBusy
+      ? 'Chalk is open in another tab on an older version. Close that tab, then open Chalk again.'
+      : 'Chalk can’t open its storage. Private browsing blocks it in some browsers, so try a normal window.'
     return
   }
   for (const name of Object.keys(auto) as Auto[]) watch(() => state[name], () => void autosave(name), { deep: true })
