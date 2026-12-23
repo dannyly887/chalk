@@ -3,6 +3,7 @@ import { closeTopSheet, sheetOpen } from './sheets'
 import TrainView from './views/TrainView.vue'
 import RoutineView from './views/RoutineView.vue'
 import WorkoutView from './views/WorkoutView.vue'
+import FoodView from './views/FoodView.vue'
 import HistoryView from './views/HistoryView.vue'
 import SessionView from './views/SessionView.vue'
 import ProgressView from './views/ProgressView.vue'
@@ -23,6 +24,7 @@ export const router = createRouter({
     { path: '/', component: TrainView, meta: { tab: 'train' } },
     { path: '/routine/:id', component: RoutineView, props: true, meta: { tab: 'train' } },
     { path: '/workout', component: WorkoutView, meta: { full: true } },
+    { path: '/food', component: FoodView, meta: { tab: 'food' } },
     { path: '/history', component: HistoryView, meta: { tab: 'history' } },
     { path: '/history/:id', component: SessionView, props: true, meta: { tab: 'history' } },
     { path: '/progress', component: ProgressView, meta: { tab: 'progress' } },

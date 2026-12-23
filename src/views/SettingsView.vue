@@ -8,6 +8,8 @@ import GymSheet from '../components/GymSheet.vue'
 import Icon from '../components/Icon.vue'
 import Segments from '../components/Segments.vue'
 import Stepper from '../components/Stepper.vue'
+import TargetsSheet from '../components/food/TargetsSheet.vue'
+import { fmt } from '../lib/units'
 
 const s = computed(() => state.settings)
 const units = computed({ get: () => unit.value, set: setUnit })
@@ -15,6 +17,11 @@ const step = computed({ get: () => s.value.step[unit.value], set: (n) => { s.val
 const steps = computed(() => (unit.value === 'lb' ? [2.5, 5, 10] : [1, 2.5, 5]).map((n) => ({ value: n, label: `${n} ${unit.value}` })))
 /** The gym being edited, or null for a new one. */
 const editing = ref<{ gym: Gym | null } | null>(null)
+const targeting = ref(false)
+const targets = computed(() => [
+  s.value.proteinTarget ? `${fmt(s.value.proteinTarget)} g protein` : '',
+  s.value.kcalTarget ? `${fmt(s.value.kcalTarget)} calories` : '',
+].filter(Boolean).join(', ') || 'None yet')
 const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
 </script>
 <template>
@@ -68,6 +75,14 @@ const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
       </label>
     </div>
 
+    <h2>Food</h2>
+    <div class="rows">
+      <button @click="targeting = true">
+        <span class="grow"><span>Daily targets</span><span class="muted small num">{{ targets }}</span></span>
+        <Icon name="right" class="muted" />
+      </button>
+    </div>
+
     <h2>Gyms</h2>
     <div class="rows">
       <button v-for="g in state.gyms" :key="g.id" @click="editing = { gym: g }">
@@ -80,4 +95,5 @@ const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
     <BackupSection />
   </main>
   <GymSheet v-if="editing" :gym="editing.gym" @close="editing = null" />
+  <TargetsSheet v-if="targeting" @close="targeting = false" />
 </template>

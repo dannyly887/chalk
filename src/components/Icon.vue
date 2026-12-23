@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const PATHS: Record<string, string> = {
   barbell: 'M2 12h20M6 6v12M18 6v12M3.5 9v6M20.5 9v6',
+  food: 'M5 3v5a3 3 0 0 0 6 0V3M8 3v18M18 21v-7h-3V8c0-3 1.500-5 3-5z',
   list: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
   chart: 'M3 20h18M5 15l5-5 4 3 6-8',
   gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',

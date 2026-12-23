@@ -205,7 +205,7 @@ textarea { resize: vertical; }
 
 /* Bottom of the screen */
 .foot { flex: none; background: var(--panel); padding-bottom: var(--safe-b); }
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); }
+.tabs { display: grid; grid-template-columns: repeat(5, 1fr); }
 .tabs a {
   min-height: 56px; display: grid; justify-items: center; align-content: center; gap: 2px; font-size: var(--t1); font-weight: 500;
   color: var(--muted); border-top: 3px solid transparent;

@@ -10,6 +10,7 @@ const route = useRoute()
 const { needRefresh, updateServiceWorker } = useRegisterSW()
 const tabs = [
   { key: 'train', to: '/', label: 'Train', icon: 'barbell' },
+  { key: 'food', to: '/food', label: 'Food', icon: 'food' },
   { key: 'history', to: '/history', label: 'History', icon: 'list' },
   { key: 'progress', to: '/progress', label: 'Progress', icon: 'chart' },
   { key: 'settings', to: '/settings', label: 'Settings', icon: 'gear' },

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { exercise, exerciseName, lastDone, lifter, searchExercises, state, unit } from '../store'
-import { ago, cap, dayTime, load, shortDate } from '../lib/format'
-import { showWeight } from '../lib/units'
+import { ago, cap, dayTime, load, plural, shortDate } from '../lib/format'
+import { weekAverage } from '../lib/food'
+import { fmt, showWeight } from '../lib/units'
 import { plannedSets, recentRecords, shiftWeek, stuckLifts, weeklySets, weekStart } from '../lib/stats'
 import { MUSCLES, type Muscle } from '../types'
 import ExerciseForm from '../components/ExerciseForm.vue'
@@ -28,6 +29,13 @@ const list = computed(() =>
   searchExercises(q.value)
     .filter((e) => q.value.trim() || lastDone.value.has(e.id))
     .sort((a, b) => (lastDone.value.get(b.id) ?? 0) - (lastDone.value.get(a.id) ?? 0)))
+const food = computed(() => weekAverage(state.diary, Date.now()))
+const goals = computed(() => (food.value
+  ? [
+      { name: 'Protein', has: food.value.protein, target: state.settings.proteinTarget, g: ' g' },
+      { name: 'Calories', has: food.value.kcal, target: state.settings.kcalTarget, g: '' },
+    ]
+  : []))
 const body = computed(() => state.bodyweights.at(-1))
 </script>
 <template>
@@ -98,6 +106,19 @@ const body = computed(() => state.bodyweights.at(-1))
         {{ thisWeek ? 'The target is one round of your routines.' : '' }}
         Left and right together are one set. Warm-ups and drop sets aren’t counted.
       </p>
+    </template>
+
+    <template v-if="food">
+      <h2>Food</h2>
+      <p class="muted">
+        Daily average over the last 7 days, from {{ plural(food.days, 'day') }} with food logged. Today isn’t counted yet.
+      </p>
+      <div class="rows">
+        <RouterLink v-for="g in goals" :key="g.name" to="/food">
+          <span class="grow">{{ g.name }}</span>
+          <span class="num"><b class="best">{{ fmt(g.has, 0) }}{{ g.g }}</b>{{ g.target ? ` of ${fmt(g.target)}${g.g}` : '' }}</span>
+        </RouterLink>
+      </div>
     </template>
 
     <h2>Body weight</h2>
