@@ -9,6 +9,9 @@ Nothing was tested on a real phone, and your own workouts were never touched.
 
 Effort: S under an hour, M a few hours, L a day or more. Risk is the chance the fix breaks something that works.
 
+> **Status, December 23, 2026:** everything in section 8 was approved and done on the `audit-and-cleanup` branch.
+> Findings and line numbers below describe the app before that work. Section 6 still needs a real phone.
+
 ## Corrections to the brief
 
 - **No server, database host or auth.** It is a static Vue 3 + TypeScript + Vite app. Data sits in IndexedDB on

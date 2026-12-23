@@ -7,7 +7,9 @@ A weightlifting log that installs on your phone, works offline, and keeps its da
 ```
 npm install
 npm run dev        # development
+npm run check      # everything below, plus lint and types
 npm test           # unit tests
+npm run test:e2e   # browser tests, in installed Chrome
 npm run build      # type check and build into dist/
 npm run preview    # serve dist/ at http://localhost:4173
 ```
