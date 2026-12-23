@@ -97,11 +97,13 @@ function key(ev: KeyboardEvent) {
           class="cross"
         />
         <g v-for="s in series" :key="s.key">
+          <!-- The right side is dashed, so the left still shows where the two are equal. -->
           <path
             :d="path(s.points)"
             fill="none"
             :stroke="s.color"
             stroke-width="2"
+            :stroke-dasharray="s.key === 'right' ? '5 6' : undefined"
             stroke-linejoin="round"
             stroke-linecap="round"
           />
@@ -110,7 +112,7 @@ function key(ev: KeyboardEvent) {
             :key="p.t"
             :cx="x(p.t)"
             :cy="y(p.v)"
-            r="5"
+            :r="s.key === 'right' ? 4 : 7"
             :fill="s.color"
             class="dot"
           />
@@ -122,12 +124,12 @@ function key(ev: KeyboardEvent) {
 <style scoped>
 .chart { display: grid; gap: 4px; min-width: 0; }
 figcaption { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; }
-.read b { margin: 0 4px; font: 700 24px/1 var(--cond); font-variant-numeric: tabular-nums; }
+.read b { margin: 0 4px; font: 700 var(--t5)/1 var(--cond); font-variant-numeric: tabular-nums; }
 .read i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
-.plot { touch-action: pan-y; border-radius: 8px; min-width: 0; overflow: hidden; }
+.plot { touch-action: pan-y; min-width: 0; overflow: hidden; }
 svg { display: block; }
-text { font: 500 12px Barlow, sans-serif; fill: var(--muted); font-variant-numeric: tabular-nums; }
+text { font: 500 var(--t1) var(--text); fill: var(--muted); font-variant-numeric: tabular-nums; }
 .grid { stroke: var(--line); }
 .cross { stroke: var(--muted); }
-.dot { stroke: var(--surface); stroke-width: 2; }
+.dot { stroke: var(--bg); stroke-width: 2; }
 </style>

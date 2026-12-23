@@ -107,14 +107,16 @@ async function erase() {
           <span class="grow">
             <span>{{ exerciseName(i.exerciseId) }}</span>
             <span class="muted small">{{ i.sets }} × {{ repRange(i) }}<template v-if="i.weight">, {{ showWeight(i.weight, i.unit, unit) }} {{ unit }}</template>, rest {{ clock(i.restSec) }}<template v-if="exercise(i.exerciseId)?.unilateral">, left and right</template></span>
-            <span v-if="!gymHas(exercise(i.exerciseId))" class="small warn">Not at this gym</span>
+            <span v-if="!gymHas(exercise(i.exerciseId))" class="small error">Not at this gym</span>
           </span>
           <Icon name="right" class="muted" />
         </button>
       </li>
     </ul>
     <p v-else class="muted">Add the exercises you do on this day. Weights fill in from your last session.</p>
-    <p v-if="partner" class="card small">Takes turns with <RouterLink class="link" :to="`/routine/${partner.id}`">{{ partner.name }}</RouterLink>, so “next up” switches between them.</p>
+    <p v-if="partner">
+      Takes turns with <RouterLink class="link" :to="`/routine/${partner.id}`">{{ partner.name }}</RouterLink>, so “next up” switches between them.
+    </p>
     <button v-else-if="routine.items.length" class="btn line" @click="makeB"><Icon name="swap" />Make a B version</button>
     <button class="btn line danger" @click="removing = true"><Icon name="trash" />Delete routine</button>
   </main>
@@ -122,7 +124,7 @@ async function erase() {
   <div v-if="routine" v-bottom-bar class="cta"><button class="btn main" @click="adding = true"><Icon name="plus" />Add exercises</button></div>
 
   <Sheet v-if="item && !swapping" :title="exerciseName(item.exerciseId)" @close="open = null">
-    <div class="pair">
+    <div class="stack">
       <Stepper
         v-model="item.sets"
         label="sets"
@@ -194,8 +196,6 @@ async function erase() {
   </Sheet>
 </template>
 <style scoped>
-.flush { padding: 0 !important; }
-.flush > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px; text-align: left; }
-.warn { color: var(--danger); }
-.link { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.flush { padding: 0; }
+.flush > button { display: flex; align-items: center; gap: var(--s3); width: 100%; min-height: 60px; padding: var(--s2) var(--s4); text-align: left; }
 </style>

@@ -54,12 +54,22 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
 </script>
 <template>
   <main v-if="w" class="page">
-    <header class="top"><RouterLink class="iconbtn" to="/history" aria-label="Back to history"><Icon name="back" /></RouterLink><h1>{{ w.name }}</h1></header>
-    <p>{{ longDate(w.startedAt) }}<template v-if="at">, {{ at.name }}</template>. {{ plural(total.sets, 'set') }}, {{ fmt(total.volume, 0) }} {{ unit }}, {{ duration((w.finishedAt ?? w.startedAt) - w.startedAt) }}.</p>
-    <section v-for="i in w.items" :key="i.id" class="card">
-      <RouterLink class="head" :to="`/exercise/${i.exerciseId}`"><h3>{{ exerciseName(i.exerciseId) }}</h3><Icon name="right" class="muted" /></RouterLink>
+    <header class="top">
+      <RouterLink class="iconbtn" to="/history" aria-label="Back to history"><Icon name="back" /></RouterLink>
+      <h1>{{ w.name }}</h1>
+    </header>
+    <p>
+      {{ longDate(w.startedAt) }}<template v-if="at">, {{ at.name }}</template>.
+      {{ plural(total.sets, 'set') }}, {{ fmt(total.volume, 0) }} {{ unit }}, {{ duration((w.finishedAt ?? w.startedAt) - w.startedAt) }}.
+    </p>
+    <section v-for="i in w.items" :key="i.id">
+      <h2>
+        <RouterLink class="head" :to="`/exercise/${i.exerciseId}`">
+          <span class="grow">{{ exerciseName(i.exerciseId) }}</span><Icon name="chart" class="muted" />
+        </RouterLink>
+      </h2>
       <p v-if="i.swappedFrom" class="muted small">Instead of {{ exerciseName(i.swappedFrom) }}</p>
-      <ol>
+      <ol class="rows">
         <li v-for="g in i.groups" :key="g.id">
           <button
             v-for="e in g.entries"
@@ -67,22 +77,28 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
             :aria-label="`Edit ${e.side === 'both' ? '' : e.side} ${load(e, unit, exercise(i.exerciseId))} times ${e.reps}`"
             @click="edit(i, g, e)"
           >
-            <i v-if="e.side !== 'both'">{{ e.side === 'left' ? 'L' : 'R' }}</i>
+            <i v-if="e.side !== 'both'" :class="e.side">{{ e.side === 'left' ? 'L' : 'R' }}</i>
             <span class="num">{{ load(e, unit, exercise(i.exerciseId)) }} × {{ e.reps }}</span>
             <small>{{ [KIND[g.kind], setNote(e)].filter(Boolean).join(', ') }}</small>
           </button>
         </li>
       </ol>
     </section>
-    <label class="field">Workout note<textarea
-      v-model="w.note"
-      rows="2"
-      maxlength="1000"
-      @change="save('workouts', w)"
-    /></label>
+    <label class="field">
+      Workout note
+      <textarea
+        v-model="w.note"
+        rows="2"
+        maxlength="1000"
+        @change="save('workouts', w)"
+      />
+    </label>
     <button class="btn line danger" @click="removing = true"><Icon name="trash" />Delete workout</button>
   </main>
-  <main v-else class="page"><h1>Workout not found</h1><RouterLink class="btn" to="/history">Back to history</RouterLink></main>
+  <main v-else class="page">
+    <h1>Workout not found</h1>
+    <RouterLink class="btn" to="/history">Back to history</RouterLink>
+  </main>
 
   <Sheet v-if="editing && draft" :title="exerciseName(editing.item.exerciseId)" @close="editing = null">
     <SetEditor
@@ -106,11 +122,12 @@ const KIND = { work: '', warmup: 'Warm-up', drop: 'Drop', failure: 'Failure' }
   </Sheet>
 </template>
 <style scoped>
-.head { display: flex; align-items: center; min-height: 32px; } .head h3 { flex: 1; }
-ol { display: grid; margin-top: 4px; }
-li { display: flex; gap: 8px; }
-li + li { border-top: 1px solid var(--line); }
-li button { flex: 1; min-height: 46px; display: flex; align-items: center; gap: 8px; text-align: left; font: 600 20px/1 var(--cond); }
-small { font: 500 13px/1 Barlow, sans-serif; color: var(--muted); }
-i { font-style: normal; color: var(--muted); }
+.head { display: flex; align-items: center; min-height: var(--tap); }
+li { padding: 0; min-height: 0; gap: 0; }
+li button { flex: 1; min-height: var(--tap); display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s4); font: 600 var(--t4)/1 var(--cond); }
+li button + button { border-left: 1px solid var(--line); }
+small { font: 500 var(--t2)/1 var(--text); color: var(--muted); }
+i { font-style: normal; }
+.left { color: var(--left); }
+.right { color: var(--right); }
 </style>

@@ -16,9 +16,12 @@ const router = useRouter()
 const picked = ref<string | null>(null)
 const gyms = ref(false)
 const selected = computed(() => state.routines.find((r) => r.id === picked.value) ?? nextRoutine.value)
-const ordered = computed(() => slots(state.routines).flat())
 
-const lastDone = (r: Routine) => state.workouts.find((w) => w.routineId === r.id)
+const exercises = (r: Routine) => r.items.map((i) => exerciseName(i.exerciseId)).join(', ') || 'No exercises yet'
+function lastDone(r: Routine) {
+  const w = state.workouts.find((x) => x.routineId === r.id)
+  return w ? `Last done ${ago(w.startedAt)}` : 'Not done yet'
+}
 const missing = (r: Routine) => r.items.filter((i) => !gymHas(exercise(i.exerciseId))).length
 
 function start(r: Routine | null) {
@@ -34,7 +37,8 @@ async function close() {
   if (done) void router.push(`/history/${done.id}`)
 }
 async function create() {
-  const r: Routine = { id: uuid(), name: 'New routine', items: [], position: Math.max(-1, ...state.routines.map((x) => x.position)) + 1, alternateOf: null, updatedAt: 0, deleted: false }
+  const position = Math.max(-1, ...state.routines.map((x) => x.position)) + 1
+  const r: Routine = { id: uuid(), name: 'New routine', items: [], position, alternateOf: null, updatedAt: 0, deleted: false }
   await save('routines', r)
   void router.push(`/routine/${r.id}`)
 }
@@ -44,31 +48,41 @@ async function restore() { for (const r of starterRoutines()) await save('routin
   <main class="page">
     <header class="top">
       <h1>Train</h1>
-      <button v-if="gym" class="chip" @click="gyms = true"><Icon name="pin" />{{ gym.name }}</button>
+      <button v-if="gym" class="btn line" @click="gyms = true"><Icon name="pin" />{{ gym.name }}</button>
     </header>
-    <p v-if="forgotten" class="remind"><span>{{ forgotten.name }} is still open from {{ ago(forgotten.startedAt) }}.</span><button @click="close">{{ hasSets ? 'Finish it' : 'Discard it' }}</button></p>
-    <ul v-if="ordered.length" class="stack routines" aria-label="Routines">
-      <li
-        v-for="r in ordered"
-        :key="r.id"
-        class="routine"
-        :class="{ on: selected?.id === r.id }"
-      >
-        <button class="routine-pick" :aria-pressed="selected?.id === r.id" @click="picked = r.id">
-          <span class="routine-name">{{ r.name }}<small v-if="nextRoutine?.id === r.id">Next up</small></span>
-          <span class="muted small clip">{{ r.items.map((i) => exerciseName(i.exerciseId)).join(', ') || 'No exercises yet' }}</span>
-          <span class="small">{{ plural(r.items.length, 'exercise') }}, {{ lastDone(r) ? `last done ${ago(lastDone(r)!.startedAt)}` : 'not done yet' }}</span>
-          <span v-if="missing(r)" class="small warn">{{ plural(missing(r), 'exercise needs', 'exercises need') }} gear {{ gym?.name }} doesn’t have</span>
-        </button>
-        <RouterLink class="iconbtn" :to="`/routine/${r.id}`" :aria-label="`Edit ${r.name}`"><Icon name="edit" /></RouterLink>
-      </li>
+    <p v-if="forgotten" class="remind">
+      <span>{{ forgotten.name }} is still open from {{ ago(forgotten.startedAt) }}.</span>
+      <button class="link" @click="close">{{ hasSets ? 'Finish it' : 'Discard it' }}</button>
+    </p>
+    <ul v-if="state.routines.length" class="routines" aria-label="Routines">
+      <template v-for="slot in slots(state.routines)" :key="slot[0].id">
+        <li
+          v-for="(r, n) in slot"
+          :key="r.id"
+          :class="{ on: selected?.id === r.id, turn: n > 0 }"
+        >
+          <button class="pick" :aria-pressed="selected?.id === r.id" @click="picked = r.id">
+            <span class="name">{{ r.name }}<small v-if="nextRoutine?.id === r.id">Next up</small></span>
+            <span class="muted small">
+              {{ lastDone(r) }}<template v-if="n">, takes turns with {{ slot[0].name }}</template>
+            </span>
+            <span v-if="selected?.id === r.id" class="small">{{ exercises(r) }}</span>
+            <span v-if="missing(r)" class="small error">
+              {{ plural(missing(r), 'exercise needs', 'exercises need') }} gear {{ gym?.name }} doesn’t have
+            </span>
+          </button>
+          <RouterLink class="iconbtn" :to="`/routine/${r.id}`" :aria-label="`Edit ${r.name}`"><Icon name="edit" /></RouterLink>
+        </li>
+      </template>
     </ul>
-    <div v-else class="card stack">
-      <h2>No routines yet</h2>
-      <p>Build your own, or bring back the push, pull, legs, upper, lower split.</p>
+    <template v-else>
+      <p>No routines yet. Build your own, or bring back the push, pull, legs, upper, lower split.</p>
       <button class="btn line" @click="restore">Bring back the split</button>
-    </div>
-    <p v-if="notBackedUp >= 5" class="remind"><span>{{ notBackedUp }} workouts not backed up yet. They are only on this phone.</span><button @click="exportBackup">Back up</button></p>
+    </template>
+    <p v-if="notBackedUp >= 5" class="remind">
+      <span>{{ notBackedUp }} workouts not backed up yet. They are only on this phone.</span>
+      <button class="link" @click="exportBackup">Back up</button>
+    </p>
     <button class="btn line" @click="create"><Icon name="plus" />New routine</button>
   </main>
   <div v-bottom-bar class="cta">
@@ -94,14 +108,17 @@ async function restore() { for (const r of starterRoutines()) await save('routin
   </Sheet>
 </template>
 <style scoped>
-.routine { display: flex; align-items: center; background: var(--surface); border-radius: var(--r); box-shadow: inset 0 0 0 2px transparent; padding-right: 4px; }
-.routine.on { box-shadow: inset 0 0 0 3px var(--act); }
-.routine-pick { flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left; padding: 14px 4px 14px 16px; }
-.routine-name { font: 700 26px/1.1 var(--cond); display: flex; align-items: center; gap: 8px; }
-.routine-name small { font: 600 13px/1 Barlow, sans-serif; background: var(--act); color: var(--act-ink); border-radius: 6px; padding: 4px 7px; }
-.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.warn { color: var(--danger); }
-.remind { display: flex; align-items: center; gap: 8px; font-weight: 500; } .remind span { flex: 1; }
-.remind button { min-height: 48px; padding: 0 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-.cta:empty { padding: 0; }
+.routines { margin: 0 calc(-1 * var(--s4)); border-bottom: 1px solid var(--line); }
+li { display: flex; align-items: center; border-top: 1px solid var(--line); padding-right: var(--s2); }
+/* A and B versions sit together, with no line across the pair. */
+.turn { border-top-color: transparent; }
+.on { background: var(--raised); box-shadow: inset 4px 0 0 var(--act); }
+.pick { flex: 1; min-width: 0; min-height: 60px; display: grid; gap: 2px; align-content: center; text-align: left; padding: var(--s2) 0 var(--s2) var(--s4); }
+.pick:focus-visible { outline-offset: -3px; }
+.name { font: 700 var(--t4)/1.15 var(--cond); display: flex; align-items: baseline; gap: var(--s2); }
+.on .name { font-size: 28px; }
+.name small { font: 600 var(--t2)/1 var(--text); color: var(--act); }
+@media (prefers-color-scheme: light) { .name small { color: var(--ink); text-decoration: underline 3px var(--act); text-underline-offset: 4px; } }
+.remind { display: flex; align-items: center; gap: var(--s2); font-weight: 500; border-left: 4px solid var(--act); padding-left: var(--s3); }
+.remind span { flex: 1; }
 </style>

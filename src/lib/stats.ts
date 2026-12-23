@@ -108,6 +108,18 @@ export function newRecord(entry: SetEntry, before: SetEntry[], ex: Exercise | un
   return null
 }
 
+export interface RecentRecord { exerciseId: string; side: Side; record: PersonalRecord }
+/** The newest record of each exercise, latest first. A first session doesn't count: it had nothing to beat. */
+export function recentRecords(workouts: Workout[], unit: Unit, lifter: Lifter, limit: number): RecentRecord[] {
+  const first = new Map<string, number>()
+  for (const w of workouts) for (const i of w.items) first.set(i.exerciseId, Math.min(w.startedAt, first.get(i.exerciseId) ?? Infinity))
+  return [...first].flatMap(([exerciseId, since]) => {
+    const all = recordsFor(exerciseId, workouts, unit, lifter).flatMap(({ side, records }) =>
+      records.filter((r) => r.set && r.at > since).map((record) => ({ exerciseId, side, record })))
+    return all.length ? [all.reduce((a, b) => (b.record.at > a.record.at ? b : a))] : []
+  }).sort((a, b) => b.record.at - a.record.at).slice(0, limit)
+}
+
 export type Metric = 'orm' | 'weight' | 'reps' | 'volume'
 export interface Point { t: number; v: number }
 

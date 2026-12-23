@@ -20,8 +20,8 @@ const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
 <template>
   <main class="page">
     <header class="top"><h1>Settings</h1></header>
-    <section v-if="!installed" class="card stack">
-      <h3>Put Chalk on your home screen</h3>
+    <section v-if="!installed" class="stack">
+      <h2>Put Chalk on your home screen</h2>
       <button v-if="installPrompt" class="btn main" @click="askInstall">Install Chalk</button>
       <p v-else-if="ios">In Safari, tap Share, then Add to Home Screen.</p>
       <p v-else>Open your browser menu and tap Install app or Add to Home screen.</p>

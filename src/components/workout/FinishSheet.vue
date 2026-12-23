@@ -5,7 +5,6 @@ import { finishActive, lifter, toast, unit } from '../../store'
 import { stopRest } from '../../rest'
 import { plural } from '../../lib/format'
 import { summary } from '../../lib/stats'
-import { fmt } from '../../lib/units'
 import type { Workout } from '../../types'
 import Sheet from '../Sheet.vue'
 
@@ -31,7 +30,7 @@ async function finish() {
   <Sheet :title="totals.sets ? 'Finish workout?' : 'Nothing logged yet'" @close="emit('close')">
     <template v-if="totals.sets">
       <p>
-        {{ plural(totals.sets, 'set') }}, {{ fmt(totals.volume, 0) }} {{ unit }} lifted in total.
+        {{ plural(totals.sets, 'set') }} logged.
         <template v-if="!allDone">Sets you didn’t log are left out.</template>
       </p>
       <label class="field">

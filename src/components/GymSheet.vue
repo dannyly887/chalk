@@ -96,7 +96,7 @@ async function drop() {
       </label>
     </div>
     <template v-if="g.stack">
-      <div class="pair">
+      <div class="stack">
         <Stepper
           v-model="g.stack.plates"
           label="plates"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dumbbells, newRecord, oneRepMax, recordsFor, seriesFor, shiftWeek, summary, weeklySets, weekStart, type Lifter } from '../src/lib/stats'
+import { dumbbells, newRecord, oneRepMax, recentRecords, recordsFor, seriesFor, shiftWeek, summary, weeklySets, weekStart, type Lifter } from '../src/lib/stats'
 import { seedExercises } from '../src/lib/seed'
 import { DAY, entry, ex, group, item, workout } from './helpers'
 
@@ -100,5 +100,17 @@ describe('body weight', () => {
   })
   it('is left out of ab work and push-ups', () => {
     expect(get({ ...pullUp, muscle: 'core' }, () => ({ weight: 175, unit: 'lb' }))['Session volume']).toBe(150)
+  })
+})
+
+describe('recent records', () => {
+  it('lists the newest per exercise and skips first sessions', () => {
+    const ws = [
+      workout([item([group([entry(5, 5)])], { exerciseId: 'new' })], 4000),
+      workout([item([group([entry(110, 5)])]), item([group([entry(20, 5)])], { exerciseId: 'row' })], 3000),
+      workout([item([group([entry(100, 5)])]), item([group([entry(30, 5)])], { exerciseId: 'row' })], 1000),
+    ]
+    const got = recentRecords(ws, 'lb', me, 5)
+    expect(got.map((r) => [r.exerciseId, r.record.label, r.record.at])).toEqual([['bench', 'Heaviest', 3000]])
   })
 })
