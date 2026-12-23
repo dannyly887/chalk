@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test'
 import type { Exercise, Routine, Workout } from '../src/types'
 import { activeWorkout, addWorkouts, logSet, pastWorkout, set, start, table } from './helpers'
 
-test('skip moves an exercise to the end, and undo puts it back', async ({ page }) => {
+test('later moves an exercise to the end, and undo puts it back', async ({ page }) => {
   await start(page, 'Push')
-  await page.getByRole('button', { name: 'Skip this exercise' }).click()
+  await page.getByRole('button', { name: 'Do this exercise later' }).click()
   await expect(page.getByRole('heading', { name: 'Cable Fly' })).toBeVisible()
   const ends = async () => {
     const items = (await activeWorkout(page))?.items ?? []

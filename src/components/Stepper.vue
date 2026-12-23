@@ -66,8 +66,10 @@ function typed(ev: Event) {
         @change="typed"
         @keydown.enter="($event.target as HTMLInputElement).blur()"
       />
-      <span>{{ label }}</span>
+      <span v-if="!$slots.default">{{ label }}</span>
     </label>
+    <!-- Takes the label's place when it has to be tappable. -->
+    <slot />
     <div class="stepper-btns">
       <button
         v-for="d in ([-1, 1] as const)"
@@ -88,7 +90,8 @@ function typed(ev: Event) {
 </template>
 <style scoped>
 .stepper { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
-label { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--s2); }
+label:has(span) { flex: 1; }
+label { min-width: 0; display: flex; align-items: baseline; gap: var(--s2); }
 input {
   width: 2.35em; min-width: 0; min-height: 52px; padding: 0; border: 0; border-radius: var(--r); background: none; text-align: right;
   font: 700 var(--t6)/1 var(--cond); font-variant-numeric: tabular-nums;

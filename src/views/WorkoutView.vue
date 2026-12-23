@@ -235,7 +235,7 @@ function move(from: number, to: number) {
   if (items?.[from] && items[to]) items.splice(to, 0, ...items.splice(from, 1))
 }
 /** Puts this exercise at the end of the workout and goes on to the next one. */
-function skip() {
+function later() {
   const i = item.value
   if (!w.value || !i) return
   const at = w.value.items.indexOf(i)
@@ -371,10 +371,10 @@ function setMode(setup: StackSetup | null) {
         <button :disabled="!item" @click="panel = 'swap'"><Icon name="swap" />Swap</button>
         <button
           :disabled="!item || itemDone(item) || item === w.items.at(-1)"
-          aria-label="Skip this exercise for now"
-          @click="skip"
+          aria-label="Do this exercise later"
+          @click="later"
         >
-          <Icon name="skip" />Skip
+          <Icon name="skip" />Later
         </button>
         <button :disabled="!item" :aria-pressed="uni" @click="toggleSides"><Icon name="sides" />L / R</button>
         <button @click="panel = 'list'"><Icon name="list" />{{ nDone }} of {{ w.items.length }}</button>

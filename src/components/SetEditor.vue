@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { unit } from '../store'
 import { load } from '../lib/format'
 import { stackLoad, toPlain, usesStack } from '../lib/stack'
@@ -55,12 +55,22 @@ function byPlate(on: boolean) {
   emit('mode', { ratio: old?.ratio ?? 2, handles: old?.handles ?? (props.exercise?.equipment === 'smith' ? 2 : 1) })
 }
 
+/** Pulley and handles rarely change, so their controls stay folded until asked for. */
+const open = ref(false)
+watch(() => props.exercise?.id, () => { open.value = false })
+const setup = computed(() => {
+  const p = pin.value
+  if (!p) return 'Change'
+  const handles = props.exercise?.equipment === 'smith' ? '' : p.handles === 1 ? ', 1 handle' : ', both'
+  return `${p.ratio}:1${handles}${p.addon ? ', add-on' : ''}`
+})
+
 const weightBox = ref<InstanceType<typeof Stepper>>()
 defineExpose({ focusWeight: () => weightBox.value?.focus() })
 </script>
 <template>
   <PinControls
-    v-if="stack"
+    v-if="stack && open"
     :pin="pin"
     :spec="stack"
     :smith="exercise?.equipment === 'smith'"
@@ -75,7 +85,16 @@ defineExpose({ focusWeight: () => weightBox.value?.focus() })
     whole
     :min="1"
     :max="stack.plates"
-  />
+  >
+    <button
+      class="setup"
+      :aria-expanded="open"
+      :aria-label="`${load(entry, unit, exercise)} ${unit}. Setup: ${setup}. Change`"
+      @click="open = !open"
+    >
+      = {{ load(entry, unit, exercise) }} {{ unit }}<span>{{ setup }}</span>
+    </button>
+  </Stepper>
   <Stepper
     v-else
     ref="weightBox"
@@ -84,7 +103,17 @@ defineExpose({ focusWeight: () => weightBox.value?.focus() })
     name="Weight"
     :loads="loads"
     :show="weight === 0 && exercise?.equipment === 'bodyweight' ? 'BW' : undefined"
-  />
+  >
+    <button
+      v-if="stack"
+      class="setup"
+      :aria-expanded="open"
+      aria-label="Change how the weight is set"
+      @click="open = !open"
+    >
+      {{ weightLabel }}<span>{{ setup }}</span>
+    </button>
+  </Stepper>
   <Stepper
     :model-value="entry.reps"
     label="reps"
@@ -109,6 +138,8 @@ defineExpose({ focusWeight: () => weightBox.value?.focus() })
   </div>
 </template>
 <style scoped>
+.setup { flex: 1; min-width: 0; min-height: var(--tap); padding-left: var(--s1); text-align: left; font-size: var(--t2); font-weight: 500; line-height: 1.15; }
+.setup span { display: block; font-size: var(--t1); color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 .rir { display: flex; align-items: center; gap: var(--s3); }
 .rir > span { font-weight: 600; color: var(--muted); }
 .rir .segments { flex: 1; }

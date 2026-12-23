@@ -21,6 +21,9 @@ test('switching to kg and back leaves a planned weight as it was', async ({ page
 
 test('switching to plate numbers and back leaves a typed weight as it was', async ({ page }) => {
   await openExercise(page, /Rope Pushdown/)
+  // Folded away until tapped, because it rarely changes.
+  await expect(page.getByRole('button', { name: 'Plate #' })).toBeHidden()
+  await page.getByRole('button', { name: /Setup: 2:1/ }).click()
   await page.getByRole('button', { name: 'lb', exact: true }).click()
   await box(page).fill('41')
   await page.keyboard.press('Enter')
